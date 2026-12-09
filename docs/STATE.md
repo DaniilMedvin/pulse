@@ -12,7 +12,15 @@
 
 **Где сейчас:** S1.3 «CRUD мониторов», часть 1 из 2 готова, ветка `feature/S1-3-monitors-crud`.
 
-**Что делаем прямо сейчас:** S1.3, часть 2 — эндпоинты CRUD и интеграционные тесты. `docs/STYLE.md` пустой, заполняем перед S5.2.
+**Что делаем прямо сейчас:** S1.3, часть 2 — эндпоинты CRUD и интеграционные тесты. Договорённый план части:
+- `Monitors/MonitorEndpoints.cs`: группа `/api/monitors` — GET список (по `Id`), GET по id, POST (201 + `Location`), PUT (200), DELETE через `ExecuteDeleteAsync` (204, 0 строк → 404). Ошибки входа — `Results.ValidationProblem(request.Validate())`.
+- `MonitorResponse` — `record` с `From(SiteMonitor)`.
+- PUT: сменились `Url` или `ExpectedStatus` → `LastStatus = Unknown`, `LastCheckedAt = null`; смена интервала статус не сбрасывает.
+- `Program.cs`: `AddSingleton(TimeProvider.System)` — для `CreatedAt`; `ConfigureHttpJsonOptions` с `JsonStringEnumConverter` — статус в JSON строкой.
+- Тесты: один контейнер на все интеграционные классы — `[CollectionDefinition]` + `ICollectionFixture<ApiFactory>`. База станет общей: `DatabaseTests` перестаёт ждать `Count == 0`, тесты CRUD не рассчитывают на пустую таблицу.
+- `src/Pulse.Api/Pulse.Api.http` — ручная проверка полного цикла.
+
+**Продолжить на другом устройстве** (в git этого нет): SDK 11, Docker; `cp .env.example .env` с новым паролем; `docker compose up -d --wait`; `dotnet tool restore`; строка подключения в User Secrets — команда в README. `docs/STYLE.md` пустой, заполняем перед S5.2.
 
 **Стек:** .NET 11, ASP.NET Core Minimal API, `BackgroundService`, EF Core + PostgreSQL 17, Telegram Bot API, ванильный HTML/JS, Docker Compose, GitHub Actions. Подробности — `CLAUDE.md`.
 
