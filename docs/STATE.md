@@ -10,9 +10,9 @@
 
 **Что за проект:** Pulse — мониторинг доступности сайтов, аналог Uptime Kuma. Учебный, 7 дней, код пишет Claude.
 
-**Где сейчас:** S1.2 «База и сущность монитора» закрыт 09.12.2026, ветка `feature/S1-2-database` ждёт PR и вливания в `main`.
+**Где сейчас:** S1.3 «CRUD мониторов», часть 1 из 2 готова, ветка `feature/S1-3-monitors-crud`.
 
-**Что делаем прямо сейчас:** дальше — S1.3 «CRUD мониторов». `docs/STYLE.md` пустой, заполняем перед S5.2.
+**Что делаем прямо сейчас:** S1.3, часть 2 — эндпоинты CRUD и интеграционные тесты. `docs/STYLE.md` пустой, заполняем перед S5.2.
 
 **Стек:** .NET 11, ASP.NET Core Minimal API, `BackgroundService`, EF Core + PostgreSQL 17, Telegram Bot API, ванильный HTML/JS, Docker Compose, GitHub Actions. Подробности — `CLAUDE.md`.
 
@@ -22,7 +22,7 @@
 
 | Этап | Статус |
 |---|---|
-| 1. Основа (день 1) | в работе: S1.1 влит, S1.2 готов |
+| 1. Основа (день 1) | в работе: S1.1–S1.2 влиты, S1.3 ч.1 |
 | 2. Воркер (день 2) | не начат |
 | 3. История (день 3) | не начат |
 | 4. Уведомления (день 4) | не начат |
@@ -33,9 +33,9 @@
 
 **S1.1** влит в `main` 09.12.2026, CI на GitHub зелёный. Git и конфиги, `global.json` (SDK 11.0.100), решение из `Pulse.Api` и `Pulse.Tests`, `/health`, PostgreSQL в compose на `127.0.0.1:5434`, CI (формат, сборка, тесты в Release), README. Шаблон PR и правила PR в `CLAUDE.md` не успели в PR S1.1 — первым коммитом в ветке S1.2.
 
-**S1.2, часть 1** — `SiteMonitor`, `MonitorStatus` (строкой в базе), `AppDbContext` на Npgsql 11 со `snake_case`. Строка подключения `ConnectionStrings:Postgres` в User Secrets, без неё приложение не стартует. `/health` проверяет базу: при остановленном PostgreSQL — 503 `Unhealthy`, проверено руками. Тесты на `ApiFactory`: Testcontainers `postgres:17`, строка подменяется через `UseSetting`.
+**S1.2** влит в `main` 09.12.2026. `SiteMonitor`, `AppDbContext` на Npgsql 11 со `snake_case`, строка подключения в User Secrets, `/health` проверяет базу (503 без неё), миграция `InitialMonitors` при старте (D8), `dotnet-ef` локальным инструментом, интеграционные тесты на Testcontainers через `ApiFactory`.
 
-**S1.2, часть 2** — `dotnet-ef` 11.0.1 локальным инструментом (`dotnet-tools.json`), миграция `InitialMonitors` в `Data/Migrations`, `MigrateAsync` при старте (D8). Тест: после старта нет неприменённых миграций, таблица читается; без `MigrateAsync` краснеет — проверено. Локально таблица создалась сама, видна в `psql`.
+**S1.3, часть 1** — `MonitorRequest` (имя до 100, URL `http`/`https` до 2048, интервал 10–86400, код 100–599, по умолчанию 200) с `Validate()`: словарь ошибок по полям в `camelCase` для `ValidationProblem`. 23 юнит-теста на каждую границу с двух сторон; ошибку `>` → `>=` ловят — проверено.
 
 ---
 
