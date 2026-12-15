@@ -4,7 +4,7 @@ using Testcontainers.PostgreSql;
 
 namespace Pulse.Tests.Integration;
 
-// Приложение в памяти на настоящем PostgreSQL в контейнере, один контейнер на класс тестов
+// Приложение в памяти на настоящем PostgreSQL в контейнере; база общая для всех тестов — см. IntegrationCollection
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17").Build();

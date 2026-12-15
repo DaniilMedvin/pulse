@@ -1,5 +1,7 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Pulse.Api.Data;
+using Pulse.Api.Monitors;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +18,13 @@ builder.Services.AddDbContext<AppDbContext>(options => options
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>();
 
+// Текущее время только через TimeProvider: в тестах подменяется на FakeTimeProvider (D10)
+builder.Services.AddSingleton(TimeProvider.System);
+
+// Enum в JSON строкой: "Up", а не 1
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
 var app = builder.Build();
 
 // Схема базы обновляется при старте, до приёма запросов (D8)
@@ -23,5 +32,6 @@ using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 
 app.MapHealthChecks("/health");
+app.MapMonitorEndpoints();
 
 app.Run();
