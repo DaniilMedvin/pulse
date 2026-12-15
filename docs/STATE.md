@@ -10,9 +10,9 @@
 
 **Что за проект:** Pulse — мониторинг доступности сайтов, аналог Uptime Kuma. Учебный, 7 дней, код пишет Claude.
 
-**Где сейчас:** S1.3 «CRUD мониторов», обе части готовы, ветка `feature/S1-3-monitors-crud`. Ждёт PR.
+**Где сейчас:** S2.1 «Проверка одного сайта», часть 1 из 2 готова, ветка `feature/S2-1-site-checker`.
 
-**Что делаем прямо сейчас:** PR S1.3, затем S2.
+**Что делаем прямо сейчас:** S2.1, часть 2 — `SiteChecker` (typed client, `HttpClient.Timeout` выключен) и `CheckResult`. Таймаут — `new CancellationTokenSource(timeout, TimeProvider)`, связанный с `ct`; время ответа — `TimeProvider.GetTimestamp()`/`GetElapsedTime()` вместо `Stopwatch` (D10). Отмена снаружи пробрасывается, наш таймаут и `HttpRequestException` → «упал». Тесты на подменённом `HttpMessageHandler` + `FakeTimeProvider`: ожидаемый код, другой код, таймаут, отказ соединения, отмена снаружи.
 
 **Продолжить на другом устройстве** (в git этого нет): SDK 11, Docker; `cp .env.example .env` с новым паролем; `docker compose up -d --wait`; `dotnet tool restore`; строка подключения в User Secrets — команда в README. `docs/STYLE.md` пустой, заполняем перед S5.2.
 
@@ -24,8 +24,8 @@
 
 | Этап | Статус |
 |---|---|
-| 1. Основа (день 1) | S1.1–S1.2 влиты, S1.3 готов, ждёт PR |
-| 2. Воркер (день 2) | не начат |
+| 1. Основа (день 1) | готово, S1.1–S1.3 влиты |
+| 2. Воркер (день 2) | в работе: S2.1 ч.1 |
 | 3. История (день 3) | не начат |
 | 4. Уведомления (день 4) | не начат |
 | 5. Страница статуса (дни 5–6) | не начат |
@@ -33,13 +33,9 @@
 
 **09.12.2026** — план, соглашения и архитектура в `CLAUDE.md` и `docs/`. Решения D1–D12. Платформа сменена на .NET 11 (D13).
 
-**S1.1** влит в `main` 09.12.2026, CI на GitHub зелёный. Git и конфиги, `global.json` (SDK 11.0.100), решение из `Pulse.Api` и `Pulse.Tests`, `/health`, PostgreSQL в compose на `127.0.0.1:5434`, CI (формат, сборка, тесты в Release), README. Шаблон PR и правила PR в `CLAUDE.md` не успели в PR S1.1 — первым коммитом в ветке S1.2.
+**S1.1–S1.3** влиты в `main` 09–15.12.2026: скелет и CI, `SiteMonitor` и миграция при старте, CRUD `/api/monitors` с проверкой входа. Интеграционные тесты на одном контейнере PostgreSQL (`IntegrationCollection`).
 
-**S1.2** влит в `main` 09.12.2026. `SiteMonitor`, `AppDbContext` на Npgsql 11 со `snake_case`, строка подключения в User Secrets, `/health` проверяет базу (503 без неё), миграция `InitialMonitors` при старте (D8), `dotnet-ef` локальным инструментом, интеграционные тесты на Testcontainers через `ApiFactory`.
-
-**S1.3, часть 1** — `MonitorRequest` (имя до 100, URL `http`/`https` до 2048, интервал 10–86400, код 100–599, по умолчанию 200) с `Validate()`: словарь ошибок по полям в `camelCase` для `ValidationProblem`. 23 юнит-теста на каждую границу с двух сторон; ошибку `>` → `>=` ловят — проверено.
-
-**S1.3, часть 2** — `/api/monitors`: GET список по `Id`, GET по id, POST (201 + `Location`), PUT (смена `url`/`expectedStatus` → `Unknown`, `lastCheckedAt = null`), DELETE через `ExecuteDeleteAsync` (204/404). `TimeProvider.System` в DI, enum в JSON строкой. Интеграционные тесты на одном контейнере (`IntegrationCollection`), 36 тестов зелёные; убранный сброс статуса тесты ловят. Ручная проверка — `Pulse.Api.http`, весь цикл прогнан curl.
+**S2.1, часть 1** — `CheckerOptions` (секция `Checker`): тик 1–10 с (не реже минимального интервала монитора), таймаут 1–60 с, параллельность 1–100, `UserAgent` обязателен. `ValidateOnStart`: неверное значение роняет старт с именем поля — проверено тестом и руками (`Checker__TimeoutSeconds=0`).
 
 ---
 
