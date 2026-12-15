@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Pulse.Api.Checks;
 using Pulse.Api.Data;
 using Pulse.Api.Monitors;
 
@@ -17,6 +18,12 @@ builder.Services.AddDbContext<AppDbContext>(options => options
 // Проверки здоровья: процесс жив и база отвечает
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>();
+
+// Настройки проверок из секции Checker; неверные значения роняют старт, а не первый тик
+builder.Services.AddOptions<CheckerOptions>()
+    .BindConfiguration(CheckerOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 // Текущее время только через TimeProvider: в тестах подменяется на FakeTimeProvider (D10)
 builder.Services.AddSingleton(TimeProvider.System);
