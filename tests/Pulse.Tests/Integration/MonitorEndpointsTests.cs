@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Pulse.Api.Checks;
 using Pulse.Api.Data;
 using Pulse.Api.Monitors;
 
@@ -130,6 +131,24 @@ public class MonitorEndpointsTests(ApiFactory factory)
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/monitors/{monitor.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Delete_removes_monitor_checks()
+    {
+        var monitor = await CreateAsync();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Checks.Add(new Check { MonitorId = monitor.Id, CheckedAt = DateTimeOffset.UtcNow, IsUp = true, StatusCode = 200 });
+            await db.SaveChangesAsync();
+        }
+
+        await _client.DeleteAsync($"/api/monitors/{monitor.Id}");
+
+        using var check = factory.Services.CreateScope();
+        Assert.Equal(0, await check.ServiceProvider.GetRequiredService<AppDbContext>()
+            .Checks.CountAsync(c => c.MonitorId == monitor.Id));
     }
 
     [Fact]
