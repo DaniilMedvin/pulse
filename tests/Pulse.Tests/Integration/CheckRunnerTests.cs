@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Pulse.Api.Checks;
@@ -69,6 +70,29 @@ public class CheckRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_check_is_saved_as_a_row()
+    {
+        var up = await AddMonitorAsync(url: UniqueUrl("up"));
+        var refused = await AddMonitorAsync(url: UniqueUrl("refused"));
+        _send = request =>
+        {
+            if (request.RequestUri!.AbsolutePath.StartsWith("/refused"))
+                throw new HttpRequestException("Connection refused");
+            _time.Advance(TimeSpan.FromMilliseconds(120));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        };
+
+        await RunOnceAsync();
+
+        var upCheck = Assert.Single(await GetChecksAsync(up));
+        Assert.Equal((Start, true, 200, 120, (string?)null),
+            (upCheck.CheckedAt, upCheck.IsUp, upCheck.StatusCode, upCheck.ResponseTimeMs, upCheck.Error));
+        var refusedCheck = Assert.Single(await GetChecksAsync(refused));
+        Assert.Equal((Start, false, (int?)null, "Connection refused"),
+            (refusedCheck.CheckedAt, refusedCheck.IsUp, refusedCheck.StatusCode, refusedCheck.Error));
+    }
+
+    [Fact]
     public async Task Unexpected_error_in_one_check_does_not_stop_others()
     {
         var broken = await AddMonitorAsync(url: UniqueUrl("broken"));
@@ -80,7 +104,9 @@ public class CheckRunnerTests : IDisposable
         await RunOnceAsync();
 
         Assert.Equal((MonitorStatus.Unknown, null), Snapshot(await GetAsync(broken)));
+        Assert.Empty(await GetChecksAsync(broken));
         Assert.Equal((MonitorStatus.Up, Start), Snapshot(await GetAsync(healthy)));
+        Assert.Single(await GetChecksAsync(healthy));
     }
 
     [Fact]
@@ -131,6 +157,13 @@ public class CheckRunnerTests : IDisposable
     {
         using var scope = _app.Services.CreateScope();
         return (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Monitors.FindAsync(id))!;
+    }
+
+    private async Task<List<Check>> GetChecksAsync(int monitorId)
+    {
+        using var scope = _app.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+            .Checks.Where(c => c.MonitorId == monitorId).ToListAsync();
     }
 
     private static (MonitorStatus, DateTimeOffset?) Snapshot(SiteMonitor m) => (m.LastStatus, m.LastCheckedAt);
