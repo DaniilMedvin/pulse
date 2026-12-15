@@ -54,6 +54,15 @@ public class CheckRunner(
 
             monitor.LastStatus = status;
             monitor.LastCheckedAt = now;
+            db.Checks.Add(new Check
+            {
+                MonitorId = monitor.Id,
+                CheckedAt = now,
+                IsUp = result.IsUp,
+                StatusCode = result.StatusCode,
+                ResponseTimeMs = result.ResponseTimeMs,
+                Error = result.Error,
+            });
         }
 
         await db.SaveChangesAsync(ct);
