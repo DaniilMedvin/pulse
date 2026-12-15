@@ -24,6 +24,7 @@ public class CheckRunnerTests : IDisposable
     public CheckRunnerTests(ApiFactory factory) =>
         _app = factory.WithWebHostBuilder(b => b
             .UseSetting("Checker:MaxParallelism", MaxParallelism.ToString())
+            .UseSetting("Checker:TickSeconds", "5")
             .ConfigureServices(services =>
             {
                 services.AddSingleton<TimeProvider>(_time);
@@ -33,12 +34,14 @@ public class CheckRunnerTests : IDisposable
 
     public void Dispose() => _app.Dispose();
 
+    // Интервал 30 с, тик 5 с: пора, когда до срока осталось не больше полутика — прошло 27,5 с
     [Theory]
-    [InlineData(29, false)]
-    [InlineData(30, true)]
-    public async Task Monitor_is_checked_only_when_interval_has_passed(int secondsAgo, bool checkedNow)
+    [InlineData(27_499, false)]
+    [InlineData(27_500, true)]
+    [InlineData(30_000, true)]
+    public async Task Monitor_is_checked_when_interval_minus_half_tick_has_passed(int msAgo, bool checkedNow)
     {
-        var lastChecked = Start.AddSeconds(-secondsAgo);
+        var lastChecked = Start.AddMilliseconds(-msAgo);
         var id = await AddMonitorAsync(intervalSeconds: 30, lastCheckedAt: lastChecked);
 
         await RunOnceAsync();

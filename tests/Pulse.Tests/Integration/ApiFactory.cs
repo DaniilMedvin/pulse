@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Pulse.Api.Checks;
 using Testcontainers.PostgreSql;
 
 namespace Pulse.Tests.Integration;
@@ -18,6 +21,12 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     // UseSetting, а не ConfigureAppConfiguration: Program читает строку подключения сразу при сборке хоста
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
+
+        // Воркер менял бы статусы мониторов под ногами у тестов и ходил в сеть; кому нужен — добавляет сам
+        builder.ConfigureTestServices(services =>
+            services.Remove(services.Single(d => d.ImplementationType == typeof(CheckWorker))));
+    }
 }
