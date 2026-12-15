@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209211810_InitialMonitors";
+    public override string LastMigrationId => "20261215192740_AddChecks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,48 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Pulse.Api.Checks.Check", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CheckedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("checked_at");
+
+                b.Property<string>("Error")
+                    .HasColumnType("text")
+                    .HasColumnName("error");
+
+                b.Property<bool>("IsUp")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_up");
+
+                b.Property<int>("MonitorId")
+                    .HasColumnType("integer")
+                    .HasColumnName("monitor_id");
+
+                b.Property<int>("ResponseTimeMs")
+                    .HasColumnType("integer")
+                    .HasColumnName("response_time_ms");
+
+                b.Property<int?>("StatusCode")
+                    .HasColumnType("integer")
+                    .HasColumnName("status_code");
+
+                b.HasKey("Id")
+                    .HasName("pk_checks");
+
+                b.HasIndex("MonitorId", "CheckedAt")
+                    .HasDatabaseName("ix_checks_monitor_id_checked_at");
+
+                b.ToTable("checks");
+            });
 
         modelBuilder.Entity("Pulse.Api.Monitors.SiteMonitor", b =>
             {
@@ -71,6 +113,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_monitors");
 
                 b.ToTable("monitors");
+            });
+
+        modelBuilder.Entity("Pulse.Api.Checks.Check", b =>
+            {
+                b.HasOne("Pulse.Api.Monitors.SiteMonitor", null)
+                    .WithMany()
+                    .HasForeignKey("MonitorId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_checks_monitors_monitor_id");
             });
 #pragma warning restore 612, 618
     }
