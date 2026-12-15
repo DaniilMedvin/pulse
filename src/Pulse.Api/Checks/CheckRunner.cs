@@ -16,9 +16,11 @@ public class CheckRunner(
     {
         // Время начала тика, не конца проверки: иначе следующий тик сочтёт «ещё не пора» и проверка съедет на тик позже
         var now = time.GetUtcNowForDb();
+        // Запас в полтика: now отстаёт от тика на случайные миллисекунды, и без запаса проверка через раз съезжает на тик позже
+        var dueBy = now.AddSeconds(options.Value.TickSeconds / 2.0);
 
         var due = await db.Monitors
-            .Where(m => m.LastCheckedAt == null || m.LastCheckedAt.Value.AddSeconds(m.IntervalSeconds) <= now)
+            .Where(m => m.LastCheckedAt == null || m.LastCheckedAt.Value.AddSeconds(m.IntervalSeconds) <= dueBy)
             .ToListAsync(ct);
 
         // DbContext не потокобезопасен: параллельно только HTTP, результаты по индексу, запись после

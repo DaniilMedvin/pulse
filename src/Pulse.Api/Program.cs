@@ -34,8 +34,14 @@ builder.Services.AddHttpClient<SiteChecker>((sp, http) =>
         sp.GetRequiredService<IOptions<CheckerOptions>>().Value.UserAgent);
 });
 
+// Каждый запрос HttpClient пишет 4 строки Info; итог проверки и так пишет CheckRunner
+builder.Logging.AddFilter("System.Net.Http.HttpClient.SiteChecker", LogLevel.Warning);
+
 // Один тик проверок; scoped — как AppDbContext, который он использует
 builder.Services.AddScoped<CheckRunner>();
+
+// Проверки в фоне, в том же процессе: цикл тиков раз в Checker:TickSeconds (D4)
+builder.Services.AddHostedService<CheckWorker>();
 
 // Текущее время только через TimeProvider: в тестах подменяется на FakeTimeProvider (D10)
 builder.Services.AddSingleton(TimeProvider.System);
