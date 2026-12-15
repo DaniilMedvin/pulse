@@ -4,7 +4,8 @@ using Pulse.Api.Data;
 
 namespace Pulse.Tests.Integration;
 
-public class DatabaseTests(ApiFactory factory) : IClassFixture<ApiFactory>
+[Collection(IntegrationCollection.Name)]
+public class DatabaseTests(ApiFactory factory)
 {
     [Fact]
     public async Task Startup_applies_all_migrations()
@@ -13,6 +14,5 @@ public class DatabaseTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-        Assert.Equal(0, await db.Monitors.CountAsync());
     }
 }

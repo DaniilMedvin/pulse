@@ -2,7 +2,8 @@ using System.Net;
 
 namespace Pulse.Tests.Integration;
 
-public class HealthTests(ApiFactory factory) : IClassFixture<ApiFactory>
+[Collection(IntegrationCollection.Name)]
+public class HealthTests(ApiFactory factory)
 {
     [Fact]
     public async Task Health_returns_200_Healthy()

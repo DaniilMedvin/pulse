@@ -1,0 +1,41 @@
+@host = http://localhost:5036
+
+### Список
+GET {{host}}/api/monitors
+
+### Создать — 201 и Location
+POST {{host}}/api/monitors
+Content-Type: application/json
+
+{
+  "name": "Fishsnack dev",
+  "url": "https://dev.fishsnackmarket.com.ua",
+  "intervalSeconds": 60
+}
+
+### Неверный ввод — 400 с ошибками по полям
+POST {{host}}/api/monitors
+Content-Type: application/json
+
+{
+  "name": "",
+  "url": "ftp://example.com",
+  "intervalSeconds": 5,
+  "expectedStatus": 700
+}
+
+### Один
+GET {{host}}/api/monitors/1
+
+### Изменить — смена url или expectedStatus сбрасывает статус в Unknown
+PUT {{host}}/api/monitors/1
+Content-Type: application/json
+
+{
+  "name": "Fishsnack dev",
+  "url": "https://dev.fishsnackmarket.com.ua",
+  "intervalSeconds": 120
+}
+
+### Удалить — 204, повторно 404
+DELETE {{host}}/api/monitors/1

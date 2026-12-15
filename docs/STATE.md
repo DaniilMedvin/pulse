@@ -10,15 +10,9 @@
 
 **Что за проект:** Pulse — мониторинг доступности сайтов, аналог Uptime Kuma. Учебный, 7 дней, код пишет Claude.
 
-**Где сейчас:** S1.3 «CRUD мониторов», часть 1 из 2 готова, ветка `feature/S1-3-monitors-crud`.
+**Где сейчас:** S1.3 «CRUD мониторов», обе части готовы, ветка `feature/S1-3-monitors-crud`. Ждёт PR.
 
-**Что делаем прямо сейчас:** S1.3, часть 2 — эндпоинты CRUD и интеграционные тесты. Договорённый план части:
-- `Monitors/MonitorEndpoints.cs`: группа `/api/monitors` — GET список (по `Id`), GET по id, POST (201 + `Location`), PUT (200), DELETE через `ExecuteDeleteAsync` (204, 0 строк → 404). Ошибки входа — `Results.ValidationProblem(request.Validate())`.
-- `MonitorResponse` — `record` с `From(SiteMonitor)`.
-- PUT: сменились `Url` или `ExpectedStatus` → `LastStatus = Unknown`, `LastCheckedAt = null`; смена интервала статус не сбрасывает.
-- `Program.cs`: `AddSingleton(TimeProvider.System)` — для `CreatedAt`; `ConfigureHttpJsonOptions` с `JsonStringEnumConverter` — статус в JSON строкой.
-- Тесты: один контейнер на все интеграционные классы — `[CollectionDefinition]` + `ICollectionFixture<ApiFactory>`. База станет общей: `DatabaseTests` перестаёт ждать `Count == 0`, тесты CRUD не рассчитывают на пустую таблицу.
-- `src/Pulse.Api/Pulse.Api.http` — ручная проверка полного цикла.
+**Что делаем прямо сейчас:** PR S1.3, затем S2.
 
 **Продолжить на другом устройстве** (в git этого нет): SDK 11, Docker; `cp .env.example .env` с новым паролем; `docker compose up -d --wait`; `dotnet tool restore`; строка подключения в User Secrets — команда в README. `docs/STYLE.md` пустой, заполняем перед S5.2.
 
@@ -30,7 +24,7 @@
 
 | Этап | Статус |
 |---|---|
-| 1. Основа (день 1) | в работе: S1.1–S1.2 влиты, S1.3 ч.1 |
+| 1. Основа (день 1) | S1.1–S1.2 влиты, S1.3 готов, ждёт PR |
 | 2. Воркер (день 2) | не начат |
 | 3. История (день 3) | не начат |
 | 4. Уведомления (день 4) | не начат |
@@ -44,6 +38,8 @@
 **S1.2** влит в `main` 09.12.2026. `SiteMonitor`, `AppDbContext` на Npgsql 11 со `snake_case`, строка подключения в User Secrets, `/health` проверяет базу (503 без неё), миграция `InitialMonitors` при старте (D8), `dotnet-ef` локальным инструментом, интеграционные тесты на Testcontainers через `ApiFactory`.
 
 **S1.3, часть 1** — `MonitorRequest` (имя до 100, URL `http`/`https` до 2048, интервал 10–86400, код 100–599, по умолчанию 200) с `Validate()`: словарь ошибок по полям в `camelCase` для `ValidationProblem`. 23 юнит-теста на каждую границу с двух сторон; ошибку `>` → `>=` ловят — проверено.
+
+**S1.3, часть 2** — `/api/monitors`: GET список по `Id`, GET по id, POST (201 + `Location`), PUT (смена `url`/`expectedStatus` → `Unknown`, `lastCheckedAt = null`), DELETE через `ExecuteDeleteAsync` (204/404). `TimeProvider.System` в DI, enum в JSON строкой. Интеграционные тесты на одном контейнере (`IntegrationCollection`), 36 тестов зелёные; убранный сброс статуса тесты ловят. Ручная проверка — `Pulse.Api.http`, весь цикл прогнан curl.
 
 ---
 
@@ -65,6 +61,9 @@
 ### Дата — короткое название
 Что произошло. Как проявилось. Что помогло.
 ```
+
+### 15.12.2026 — точность времени .NET и PostgreSQL
+`DateTimeOffset` хранит 100 нс, `timestamptz` — микросекунды. Ответ POST отдавал время из памяти, GET — обрезанное базой: значения расходились. Время перед записью обрезаем до микросекунд. Пригодится в S2 для `checked_at` и `last_checked_at`.
 
 ---
 
