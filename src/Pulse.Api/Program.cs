@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Pulse.Api.Checks;
 using Pulse.Api.Data;
 using Pulse.Api.Monitors;
@@ -24,6 +25,14 @@ builder.Services.AddOptions<CheckerOptions>()
     .BindConfiguration(CheckerOptions.SectionName)
     .ValidateDataAnnotations()
     .ValidateOnStart();
+
+// Проверка сайтов — typed client. Встроенный таймаут выключен: его отмену не отличить от остановки, таймаут ставит SiteChecker
+builder.Services.AddHttpClient<SiteChecker>((sp, http) =>
+{
+    http.Timeout = Timeout.InfiniteTimeSpan;
+    http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
+        sp.GetRequiredService<IOptions<CheckerOptions>>().Value.UserAgent);
+});
 
 // Текущее время только через TimeProvider: в тестах подменяется на FakeTimeProvider (D10)
 builder.Services.AddSingleton(TimeProvider.System);
