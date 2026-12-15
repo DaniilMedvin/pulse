@@ -10,9 +10,9 @@
 
 **Что за проект:** Pulse — мониторинг доступности сайтов, аналог Uptime Kuma. Учебный, 7 дней, код пишет Claude.
 
-**Где сейчас:** S2.1 «Проверка одного сайта», обе части готовы, ветка `feature/S2-1-site-checker`. Ждёт PR.
+**Где сейчас:** S2.2 «Фоновый воркер», часть 1 из 2 готова, ветка `feature/S2-2-check-worker`.
 
-**Что делаем прямо сейчас:** PR S2.1, затем S2.2 — фоновый воркер.
+**Что делаем прямо сейчас:** S2.2, часть 2 — `CheckWorker : BackgroundService`: `PeriodicTimer(TickSeconds, TimeProvider)`, на тике scope → `CheckRunner.RunOnceAsync`; исключение тика — `LogError`, цикл живёт; отмена при остановке — выход без ошибки. `ApiFactory` убирает воркер (иначе статусы меняются под тестами CRUD). Логи `System.Net.Http.HttpClient.SiteChecker` → `Warning`. Ручная проверка: мониторы на 10 и 30 с — в логах каждый в свой срок. Проверить на деле: в .NET 10+ `ExecuteAsync` не блокирует старт хоста.
 
 **Продолжить на другом устройстве** (в git этого нет): SDK 11, Docker; `cp .env.example .env` с новым паролем; `docker compose up -d --wait`; `dotnet tool restore`; строка подключения в User Secrets — команда в README. `docs/STYLE.md` пустой, заполняем перед S5.2.
 
@@ -25,7 +25,7 @@
 | Этап | Статус |
 |---|---|
 | 1. Основа (день 1) | готово, S1.1–S1.3 влиты |
-| 2. Воркер (день 2) | в работе: S2.1 готов, ждёт PR |
+| 2. Воркер (день 2) | в работе: S2.1 влит, S2.2 ч.1 |
 | 3. История (день 3) | не начат |
 | 4. Уведомления (день 4) | не начат |
 | 5. Страница статуса (дни 5–6) | не начат |
@@ -35,9 +35,9 @@
 
 **S1.1–S1.3** влиты в `main` 09–15.12.2026: скелет и CI, `SiteMonitor` и миграция при старте, CRUD `/api/monitors` с проверкой входа. Интеграционные тесты на одном контейнере PostgreSQL (`IntegrationCollection`).
 
-**S2.1, часть 1** — `CheckerOptions` (секция `Checker`): тик 1–10 с (не реже минимального интервала монитора), таймаут 1–60 с, параллельность 1–100, `UserAgent` обязателен. `ValidateOnStart`: неверное значение роняет старт с именем поля — проверено тестом и руками (`Checker__TimeoutSeconds=0`).
+**S2.1** влит 15.12.2026: `CheckerOptions` с `ValidateOnStart`, `SiteChecker` — typed client, свой таймаут на `TimeProvider`, отмена снаружи пробрасывается, сетевые ошибки → «упал».
 
-**S2.1, часть 2** — `SiteChecker` (typed client, `HttpClient.Timeout` выключен, `User-Agent` из настроек) → `CheckResult(IsUp, StatusCode, ResponseTimeMs, Error)`. Свой таймаут на `TimeProvider`, время ответа через `GetTimestamp`; отмена снаружи пробрасывается, таймаут и `HttpRequestException` → «упал». 5 юнит-тестов на `StubHandler` + `FakeTimeProvider` (таймаут — ровно на границе), 1 интеграционный на регистрацию; мутации ловят. Руками: живой сайт, DNS, отказ, таймаут — на настоящей сети.
+**S2.2, часть 1** — `CheckRunner` (scoped, один тик): due по `last_checked_at + interval <= now` в SQL, `Parallel.ForEachAsync` до `MaxParallelism` только для HTTP, статус и `LastCheckedAt` = начало тика, один `SaveChangesAsync`. Неожиданное исключение проверки — лог, монитор не трогаем. Смена статуса — `LogWarning`. Тик по умолчанию 5 с (как в D4). `GetUtcNowForDb()` — обрезка до мкс в одном месте. 5 интеграционных тестов на `FakeTimeProvider`, 4 мутации ловятся.
 
 ---
 
@@ -61,7 +61,10 @@
 ```
 
 ### 15.12.2026 — точность времени .NET и PostgreSQL
-`DateTimeOffset` хранит 100 нс, `timestamptz` — микросекунды. Ответ POST отдавал время из памяти, GET — обрезанное базой: значения расходились. Время перед записью обрезаем до микросекунд. Пригодится в S2 для `checked_at` и `last_checked_at`.
+`DateTimeOffset` хранит 100 нс, `timestamptz` — микросекунды. Ответ POST отдавал время из памяти, GET — обрезанное базой: значения расходились. Время для базы берём через `TimeProvider.GetUtcNowForDb()` — обрезка до микросекунд.
+
+### 15.12.2026 — `Parallel.ForEachAsync` без лимита — не безлимит
+Без `MaxDegreeOfParallelism` берёт `Environment.ProcessorCount`. Тест лимита с числом, равным числу ядер, проходит и без настройки. В тесте лимит 3.
 
 ### 15.12.2026 — typed client в синглтоне (на будущее, S2.2)
 `SiteChecker` регистрируется как transient. Воркер — синглтон: взять `SiteChecker` в конструктор воркера — значит держать один `HttpClient` всю жизнь процесса, и пул соединений фабрики не обновится (смена DNS не заметна). Брать `SiteChecker` из scope тика.

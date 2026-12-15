@@ -78,7 +78,7 @@ Pulse/
 ├── Pulse.slnx
 ├── src/Pulse.Api/
 │   ├── Monitors/          — SiteMonitor, MonitorStatus, эндпоинты CRUD, DTO, проверка входа
-│   ├── Checks/            — Check, SiteChecker (typed HttpClient), CheckWorker, CleanupWorker, CheckerOptions
+│   ├── Checks/            — Check, SiteChecker (typed HttpClient), CheckRunner (один тик), CheckWorker (цикл), CleanupWorker, CheckerOptions
 │   ├── Notifications/     — TelegramNotifier, TelegramOptions, тексты сообщений
 │   ├── Status/            — GET /api/status: uptime, среднее время, последние проверки
 │   ├── Data/              — AppDbContext, конфигурации сущностей, Migrations/

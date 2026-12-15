@@ -34,6 +34,9 @@ builder.Services.AddHttpClient<SiteChecker>((sp, http) =>
         sp.GetRequiredService<IOptions<CheckerOptions>>().Value.UserAgent);
 });
 
+// Один тик проверок; scoped — как AppDbContext, который он использует
+builder.Services.AddScoped<CheckRunner>();
+
 // Текущее время только через TimeProvider: в тестах подменяется на FakeTimeProvider (D10)
 builder.Services.AddSingleton(TimeProvider.System);
 

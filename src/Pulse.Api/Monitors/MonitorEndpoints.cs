@@ -26,15 +26,13 @@ public static class MonitorEndpoints
             if (errors.Count > 0)
                 return Results.ValidationProblem(errors);
 
-            var now = time.GetUtcNow();
             var monitor = new SiteMonitor
             {
                 Name = request.Name,
                 Url = request.Url,
                 IntervalSeconds = request.IntervalSeconds,
                 ExpectedStatus = request.ExpectedStatus,
-                // PostgreSQL хранит микросекунды, .NET — 100 нс: без обрезки ответ POST разойдётся с GET
-                CreatedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond)),
+                CreatedAt = time.GetUtcNowForDb(),
             };
             db.Monitors.Add(monitor);
             await db.SaveChangesAsync(ct);
