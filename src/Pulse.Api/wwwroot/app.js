@@ -1,4 +1,6 @@
-const REFRESH_MS = 30_000;
+// Как самый короткий интервал проверки (10 с): реже — и падение видно на странице с опозданием до интервала + периода обновления
+const REFRESH_MS = 10_000;
+const REFRESH_TEXT = `каждые ${REFRESH_MS / 1000}&nbsp;секунд`;
 const BAR_TICKS = 60;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -26,7 +28,7 @@ function render(status) {
   $("overall").innerHTML = overallHtml(total, up, down);
   $("summary").innerHTML = total === 0
     ? `Мониторов пока нет. Добавьте первый через <code>POST /api/monitors</code> — он появится здесь после первой проверки.`
-    : `<strong>${up} из ${total}</strong> сервисов отвечают. Обновлено в ${updated}, страница обновляется каждые 30&nbsp;секунд.`;
+    : `<strong>${up} из ${total}</strong> сервисов отвечают. Обновлено в ${updated}, страница обновляется ${REFRESH_TEXT}.`;
   $("hero-stamp").textContent = `обновлено ${updated}`;
 
   if (total === 0) {
@@ -87,10 +89,10 @@ function showOffline() {
   const notice = $("offline");
   notice.hidden = false;
   if (lastStatus) {
-    notice.innerHTML = `<span class="dot is-down"></span>Нет связи с сервером. Показаны данные на ${time(lastStatus.generatedAt)}, пробуем снова каждые 30&nbsp;секунд.`;
+    notice.innerHTML = `<span class="dot is-down"></span>Нет связи с сервером. Показаны данные на ${time(lastStatus.generatedAt)}, пробуем снова ${REFRESH_TEXT}.`;
     return;
   }
-  notice.innerHTML = `<span class="dot is-down"></span>Не удалось получить статус. Пробуем снова каждые 30&nbsp;секунд.`;
+  notice.innerHTML = `<span class="dot is-down"></span>Не удалось получить статус. Пробуем снова ${REFRESH_TEXT}.`;
   $("summary").textContent = "";
   $("rows").innerHTML = `<p class="empty">Статус пока недоступен.</p>`;
 }
@@ -123,4 +125,6 @@ systemDark.addEventListener("change", syncToggle);
 syncToggle();
 
 load();
-setInterval(load, REFRESH_MS);
+// Скрытая вкладка не ходит в API; браузер в фоне всё равно усыпляет таймеры, поэтому при возврате — сразу свежие данные
+setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
