@@ -10,11 +10,11 @@
 
 **Что за проект:** Pulse — мониторинг доступности сайтов, аналог Uptime Kuma. Учебный, 7 дней, код пишет Claude.
 
-**Где сейчас:** этапы 1–3 влиты. S4.1 Telegram, ветка `feature/S4-1-telegram`.
+**Где сейчас:** этапы 1–3 влиты. S4.1 Telegram готов, ветка `feature/S4-1-telegram`, PR открыт.
 
-**Что делаем прямо сейчас:** S4.1, часть 5 — живая проверка с ботом (@rilay_pulse_bot, токен и чат в User Secrets). Готово: часть 4 — `down_since` (миграция, ставится на переходе в `Down`, обнуляется на `Up` и в `PUT`), `CheckRunner` шлёт после `SaveChangesAsync`, сбой Telegram тик не роняет; 4 мутации ловятся. Ранее: `TelegramOptions` (пустой токен — выключено, предупреждение при старте; токен без `ChatId` роняет старт); `StatusTransition.ShouldNotify` — юнит-тесты на все 9 переходов; `TelegramNotifier` (таймаут 10 с, сбой — `Warning`, остановка пробрасывается, токена в логе нет — проверено тестом) и `StatusMessage`. Длительность падения — колонка `down_since` (D14), в части 4.
+**Что делаем прямо сейчас:** слияние PR S4.1, затем этап 5 — S5.1 API сводки.
 
-**Продолжить на другом устройстве** (в git этого нет): SDK 11, Docker; `cp .env.example .env` с новым паролем; `docker compose up -d --wait`; `dotnet tool restore`; строка подключения в User Secrets — команда в README. `docs/STYLE.md` пустой, заполняем перед S5.2.
+**Продолжить на другом устройстве** (в git этого нет): SDK 11, Docker; `cp .env.example .env` с новым паролем; `docker compose up -d --wait`; `dotnet tool restore`; строка подключения и `Telegram:BotToken`/`ChatId` (бот @rilay_pulse_bot) в User Secrets — команды в README. `docs/STYLE.md` пустой, заполняем перед S5.2.
 
 **Стек:** .NET 11, ASP.NET Core Minimal API, `BackgroundService`, EF Core + PostgreSQL 17, Telegram Bot API, ванильный HTML/JS, Docker Compose, GitHub Actions. Подробности — `CLAUDE.md`.
 
@@ -27,7 +27,7 @@
 | 1. Основа (день 1) | готово, S1.1–S1.3 влиты |
 | 2. Воркер (день 2) | готово, S2.1–S2.2 влиты |
 | 3. История (день 3) | готово, S3.1–S3.2 влиты |
-| 4. Уведомления (день 4) | S4.1 в работе |
+| 4. Уведомления (день 4) | S4.1 готов, ждёт слияния |
 | 5. Страница статуса (дни 5–6) | не начат |
 | 6. Финал (день 7) | не начат |
 
@@ -37,9 +37,9 @@
 
 **S2.1–S2.2** влиты 15.12.2026: `SiteChecker` со своим таймаутом; `CheckRunner` (один тик, параллельно до `MaxParallelism`, «пора» с запасом в полтика — уточнение D4) и `CheckWorker` (`PeriodicTimer`, упавший тик не убивает цикл). Интервалы проверены руками по логам.
 
-**S3.1** влит 15.12.2026: таблица `checks` (`bigint` ключ, FK `ON DELETE CASCADE` — удаляет база, индекс `(monitor_id, checked_at)`, 7 дней по монитору на 100 тыс. строк — 2 мс); `CheckRunner` пишет строку на каждую проверку в том же `SaveChangesAsync`.
+**S3.1–S3.2** влиты 15–19.12.2026: таблица `checks` (FK `ON DELETE CASCADE`, индекс `(monitor_id, checked_at)`), строка на каждую проверку в том же `SaveChangesAsync`; `CleanupWorker` — при старте и раз в сутки `ExecuteDeleteAsync` старше `Checker:RetentionDays` (30).
 
-**S3.2** влит 19.12.2026 — `CleanupWorker`: при старте и раз в сутки `ExecuteDeleteAsync` по `checked_at < now - Checker:RetentionDays` (30, допустимо 1–3650). Проход при старте — иначе при перезапусках чаще раза в сутки чистка не случится. Тесты: граница с двух сторон (ровно 30 дней — остаётся, на 1 мкс старше — удалена), воркер на `FakeTimeProvider` чистит при старте и через сутки; 3 мутации ловятся (`<=`, без первого прохода, системное время). Руками: строка 31 дня удалена при старте, 29 дней — на месте.
+**S4.1** готов 19.12.2026: `TelegramOptions` (пустой токен — выключено, `Warning` при старте; токен без `ChatId` роняет старт); `StatusTransition.ShouldNotify` (`Unknown → Up` молчит); `TelegramNotifier` — полный адрес `sendMessage`, таймаут 10 с, сбой — `Warning`, лог `HttpClient` заглушён; `StatusMessage` — код или ошибка, время ответа, «лежал N» из `down_since` (D14). `CheckRunner` шлёт после `SaveChangesAsync`. Мутации ловятся (отправка до сохранения, `!=` вместо правила, сдвиг `down_since`, `PUT` без сброса). Руками с @rilay_pulse_bot: сайт остановлен — одно «упал», 3 тика тишины; поднят — «поднялся, лежал 50 с»; токена в логе нет.
 
 ---
 
