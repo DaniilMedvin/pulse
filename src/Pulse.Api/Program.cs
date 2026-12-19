@@ -77,6 +77,10 @@ using (var scope = app.Services.CreateScope())
 if (!app.Services.GetRequiredService<IOptions<TelegramOptions>>().Value.Enabled)
     app.Logger.LogWarning("Telegram:BotToken is empty, notifications are disabled");
 
+// Страница статуса из wwwroot: «/» отдаёт index.html, сборки фронта нет (D9)
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.MapHealthChecks("/health");
 app.MapMonitorEndpoints();
 app.MapStatusEndpoints();
