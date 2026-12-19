@@ -43,6 +43,9 @@ builder.Services.AddScoped<CheckRunner>();
 // Проверки в фоне, в том же процессе: цикл тиков раз в Checker:TickSeconds (D4)
 builder.Services.AddHostedService<CheckWorker>();
 
+// Чистка проверок старше Checker:RetentionDays: при старте и раз в сутки
+builder.Services.AddHostedService<CleanupWorker>();
+
 // Текущее время только через TimeProvider: в тестах подменяется на FakeTimeProvider (D10)
 builder.Services.AddSingleton(TimeProvider.System);
 
