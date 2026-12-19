@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pulse Status</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <!-- Тема до первой отрисовки: иначе страница мигнёт системной темой, пока грузится app.js -->
+  <script>try { var t = localStorage.getItem("pulse-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-block">
+      <div class="brand" aria-label="Pulse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l3-7 5 14 3-7h5"/></svg>
+        Pulse
+      </div>
+    </div>
+    <nav class="rail-block rail-nav" aria-label="Сервисы">
+      <ul class="rail-list" id="rail-list"></ul>
+    </nav>
+    <div class="rail-block rail-meta">
+      <span class="meta-line">API · <code>/api/status</code></span>
+      <span class="meta-line">Уведомления · Telegram</span>
+      <button class="theme-toggle" id="theme-toggle" type="button">Тёмная тема</button>
+    </div>
+  </aside>
+
+  <main>
+    <section class="hero" aria-label="Pulse">
+      <div class="hero-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l3-7 5 14 3-7h5"/></svg>
+        Pulse
+      </div>
+      <div class="hero-stamp" id="hero-stamp"></div>
+    </section>
+
+    <section class="intro">
+      <div>
+        <h1>Статус сервисов</h1>
+        <div class="overall" id="overall"></div>
+      </div>
+      <div class="notes">
+        <p id="summary"></p>
+        <p>Uptime считается по числу проверок за 24&nbsp;часа и 7&nbsp;дней. Каждое деление полосы — одна проверка, новые справа. Время ответа — среднее по удачным проверкам за сутки.</p>
+      </div>
+    </section>
+
+    <section class="monitors" aria-label="Мониторы">
+      <div class="row head" aria-hidden="true">
+        <span>Сервис</span><span>Последние 60 проверок</span><span class="num">24 ч</span><span class="num">7 д</span><span class="num">Ответ</span>
+      </div>
+      <div id="rows"></div>
+    </section>
+
+    <footer>Pulse — свой мониторинг доступности. Проверки раз в 10–60 секунд, история 30 дней.</footer>
+  </main>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
