@@ -44,6 +44,12 @@ builder.Services.AddHttpClient<SiteChecker>((sp, http) =>
 // Каждый запрос HttpClient пишет 4 строки Info; итог проверки и так пишет CheckRunner
 builder.Logging.AddFilter("System.Net.Http.HttpClient.SiteChecker", LogLevel.Warning);
 
+// Telegram — typed client. Свой таймаут: зависший Telegram не должен надолго держать тик
+builder.Services.AddHttpClient<TelegramNotifier>(http => http.Timeout = TimeSpan.FromSeconds(10));
+
+// Токен бота в адресе запроса — не пишем адреса запросов Telegram в лог
+builder.Logging.AddFilter($"System.Net.Http.HttpClient.{nameof(TelegramNotifier)}", LogLevel.Warning);
+
 // Один тик проверок; scoped — как AppDbContext, который он использует
 builder.Services.AddScoped<CheckRunner>();
 
