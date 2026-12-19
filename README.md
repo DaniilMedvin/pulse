@@ -22,6 +22,14 @@ dotnet run --project src/Pulse.Api
 
 Проверка: `curl http://localhost:<порт из вывода>/health` → `Healthy`.
 
+Уведомления в Telegram (без них приложение работает, в лог при старте — предупреждение):
+
+```bash
+# токен — от @BotFather; chat_id — из https://api.telegram.org/bot<токен>/getUpdates после первого сообщения боту
+dotnet user-secrets set "Telegram:BotToken" "<токен>" --project src/Pulse.Api
+dotnet user-secrets set "Telegram:ChatId" "<chat_id>" --project src/Pulse.Api
+```
+
 ## Тесты
 
 ```bash
