@@ -25,6 +25,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
 
+        // Тесты идут в Development и видят User Secrets разработчика: без этого слали бы сообщения настоящему боту
+        builder.UseSetting("Telegram:BotToken", "");
+        builder.UseSetting("Telegram:ChatId", "");
+
         // Воркеры меняли бы и удаляли данные под ногами у тестов, CheckWorker ещё и ходил бы в сеть; кому нужен — добавляет сам
         builder.ConfigureTestServices(services =>
         {
