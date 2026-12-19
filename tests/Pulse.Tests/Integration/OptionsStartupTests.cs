@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 namespace Pulse.Tests.Integration;
 
 [Collection(IntegrationCollection.Name)]
-public class CheckerOptionsStartupTests(ApiFactory factory)
+public class OptionsStartupTests(ApiFactory factory)
 {
     [Fact]
     public void Invalid_checker_options_fail_startup()
@@ -13,5 +13,14 @@ public class CheckerOptionsStartupTests(ApiFactory factory)
 
         var ex = Assert.Throws<OptionsValidationException>(() => broken.CreateClient());
         Assert.Contains("TimeoutSeconds", ex.Message);
+    }
+
+    [Fact]
+    public void Telegram_token_without_chat_fails_startup()
+    {
+        using var broken = factory.WithWebHostBuilder(b => b.UseSetting("Telegram:BotToken", "123:abc"));
+
+        var ex = Assert.Throws<OptionsValidationException>(() => broken.CreateClient());
+        Assert.Contains("ChatId", ex.Message);
     }
 }

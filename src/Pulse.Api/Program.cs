@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Pulse.Api.Checks;
 using Pulse.Api.Data;
 using Pulse.Api.Monitors;
+using Pulse.Api.Notifications;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,12 @@ builder.Services.AddHealthChecks()
 // Настройки проверок из секции Checker; неверные значения роняют старт, а не первый тик
 builder.Services.AddOptions<CheckerOptions>()
     .BindConfiguration(CheckerOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+// Telegram: токен и чат из User Secrets / .env; пустой токен выключает уведомления
+builder.Services.AddOptions<TelegramOptions>()
+    .BindConfiguration(TelegramOptions.SectionName)
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
@@ -58,6 +65,10 @@ var app = builder.Build();
 // Схема базы обновляется при старте, до приёма запросов (D8)
 using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+
+// Выключенные уведомления не должны пройти незамеченными — одна строка в лог при старте
+if (!app.Services.GetRequiredService<IOptions<TelegramOptions>>().Value.Enabled)
+    app.Logger.LogWarning("Telegram:BotToken is empty, notifications are disabled");
 
 app.MapHealthChecks("/health");
 app.MapMonitorEndpoints();
