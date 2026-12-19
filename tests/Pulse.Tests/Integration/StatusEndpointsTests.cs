@@ -2,7 +2,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Pulse.Api.Checks;
 using Pulse.Api.Data;
@@ -78,6 +80,45 @@ public class StatusEndpointsTests : IDisposable
         Assert.DoesNotContain("example.com", body);
         Assert.DoesNotContain("Secret error", body);
         Assert.Equal(Now, JsonSerializer.Deserialize<StatusResponse>(body, Json)!.GeneratedAt);
+    }
+
+    [Fact]
+    public async Task Last_checks_are_the_newest_sixty_oldest_first()
+    {
+        var checks = Enumerable.Range(0, StatusEndpoints.RecentChecks + 1)
+            .Select(i => (Now.AddMinutes(-i), i % 2 == 0, 100 + i))
+            .ToArray();
+        var id = await AddMonitorAsync(MonitorStatus.Up, checks);
+        var other = await AddMonitorAsync(MonitorStatus.Up, (Now.AddMinutes(-1), false, 999));
+
+        var lastChecks = (await GetSummaryAsync(id)).LastChecks;
+
+        Assert.Equal(StatusEndpoints.RecentChecks, lastChecks.Count);
+        Assert.Equal(Now.AddMinutes(-(StatusEndpoints.RecentChecks - 1)), lastChecks[0].CheckedAt);
+        Assert.Equal(new RecentCheck(Now, true, 200, 100), lastChecks[^1]);
+        Assert.Equal(new RecentCheck(Now.AddMinutes(-1), false, null, 999), Assert.Single((await GetSummaryAsync(other)).LastChecks));
+    }
+
+    [Fact]
+    public async Task Monitor_without_checks_has_empty_bar() =>
+        Assert.Empty((await GetSummaryAsync(await AddMonitorAsync(MonitorStatus.Unknown))).LastChecks);
+
+    // Нет N+1: число запросов не растёт с числом мониторов (в общей базе их десятки от других тестов)
+    [Fact]
+    public async Task Status_takes_three_queries_regardless_of_monitor_count()
+    {
+        for (var i = 0; i < 3; i++)
+            await AddMonitorAsync(MonitorStatus.Up, (Now.AddMinutes(-1), true, 100));
+        var logs = new ListLoggerProvider();
+        using var app = _app.WithWebHostBuilder(b => b.ConfigureLogging(l => l.AddProvider(logs)));
+        var client = app.CreateClient();
+        await client.GetStringAsync("/health");
+        logs.Entries.Clear();
+
+        await client.GetStringAsync("/api/status");
+
+        Assert.Equal(3, logs.Entries.Count(e => e.Category == "Microsoft.EntityFrameworkCore.Database.Command"
+            && e.Message.StartsWith("Executed DbCommand")));
     }
 
     private async Task<MonitorSummary> GetSummaryAsync(int id)
