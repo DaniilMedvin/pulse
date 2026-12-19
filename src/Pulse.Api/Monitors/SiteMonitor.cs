@@ -9,5 +9,6 @@ public class SiteMonitor
     public int ExpectedStatus { get; set; }
     public MonitorStatus LastStatus { get; set; } = MonitorStatus.Unknown;
     public DateTimeOffset? LastCheckedAt { get; set; }
+    public DateTimeOffset? DownSince { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }

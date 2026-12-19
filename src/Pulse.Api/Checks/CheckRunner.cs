@@ -2,12 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Pulse.Api.Data;
 using Pulse.Api.Monitors;
+using Pulse.Api.Notifications;
 
 namespace Pulse.Api.Checks;
 
 public class CheckRunner(
     AppDbContext db,
     SiteChecker checker,
+    TelegramNotifier notifier,
     TimeProvider time,
     IOptions<CheckerOptions> options,
     ILogger<CheckRunner> logger)
@@ -39,18 +41,29 @@ public class CheckRunner(
             }
         });
 
+        var messages = new List<string>();
         for (var i = 0; i < due.Count; i++)
         {
             if (results[i] is not { } result)
                 continue;
 
             var monitor = due[i];
+            var oldStatus = monitor.LastStatus;
             var status = result.IsUp ? MonitorStatus.Up : MonitorStatus.Down;
             logger.LogInformation("Monitor {MonitorId} {Url}: {Status} {StatusCode} in {ResponseTimeMs} ms {Error}",
                 monitor.Id, monitor.Url, status, result.StatusCode, result.ResponseTimeMs, result.Error);
-            if (status != monitor.LastStatus)
+            if (status != oldStatus)
                 logger.LogWarning("Monitor {MonitorId} {Name}: {OldStatus} -> {NewStatus}",
-                    monitor.Id, monitor.Name, monitor.LastStatus, status);
+                    monitor.Id, monitor.Name, oldStatus, status);
+
+            if (StatusTransition.ShouldNotify(oldStatus, status))
+                messages.Add(StatusMessage.Format(monitor, result, now - monitor.DownSince));
+
+            // Только на переходе: Down → Down не сдвигает начало падения (D14)
+            if (status == MonitorStatus.Down && oldStatus != MonitorStatus.Down)
+                monitor.DownSince = now;
+            else if (status == MonitorStatus.Up)
+                monitor.DownSince = null;
 
             monitor.LastStatus = status;
             monitor.LastCheckedAt = now;
@@ -66,5 +79,10 @@ public class CheckRunner(
         }
 
         await db.SaveChangesAsync(ct);
+
+        // После сохранения: упади SaveChanges после отправки — статус не записан, и следующий тик прислал бы то же сообщение ещё раз
+        // shortcut: по одному и в тике — при лежащем Telegram тик ждёт до 10 с на сообщение; при десятках мониторов — очередь (Channel) в отдельном воркере
+        foreach (var message in messages)
+            await notifier.SendAsync(message, ct);
     }
 }
