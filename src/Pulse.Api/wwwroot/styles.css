@@ -14,6 +14,7 @@
   --g3: #f8992f;
   --g4: #f2621c;
   --on-hero: #ffffff;
+  --glow: 72%;
   --tip-bg: #121316;
   --tip-fg: #f4f4f1;
   --font-display: "DM Sans", "Helvetica Neue", Arial, sans-serif;
@@ -26,7 +27,7 @@
   :root:not([data-theme="light"]) {
     --bg: #0d0e10; --rail: #131417; --line: #24262b; --fg: #f1f1ee; --muted: #8e939a; --faint: #5c6067;
     --up: #3fcf8e; --down: #ff5f6f; --none: #2a2c31;
-    --g1: #22323c; --g2: #e7a43a; --g3: #e27822; --g4: #cf4c17; --on-hero: #fff8ef;
+    --g1: #22323c; --g2: #e7a43a; --g3: #e27822; --g4: #cf4c17; --on-hero: #fff8ef; --glow: 95%;
     --tip-bg: #f1f1ee; --tip-fg: #121316;
     color-scheme: dark;
   }
@@ -34,7 +35,7 @@
 :root[data-theme="dark"] {
   --bg: #0d0e10; --rail: #131417; --line: #24262b; --fg: #f1f1ee; --muted: #8e939a; --faint: #5c6067;
   --up: #3fcf8e; --down: #ff5f6f; --none: #2a2c31;
-  --g1: #22323c; --g2: #e7a43a; --g3: #e27822; --g4: #cf4c17; --on-hero: #fff8ef;
+  --g1: #22323c; --g2: #e7a43a; --g3: #e27822; --g4: #cf4c17; --on-hero: #fff8ef; --glow: 95%;
   --tip-bg: #f1f1ee; --tip-fg: #121316;
   color-scheme: dark;
 }
@@ -93,10 +94,11 @@ button { font: inherit; color: inherit; }
 .hero {
   position: relative;
   height: clamp(220px, 34vw, 380px);
+  /* --glow — докуда доходит свет пятна. На тёмном фоне край пятна смешивается с синим в бурый, поэтому в тёмной теме пятна шире */
   background:
-    radial-gradient(55% 85% at 36% 72%, var(--g2) 0%, transparent 72%),
-    radial-gradient(60% 95% at 88% 85%, var(--g4) 0%, transparent 72%),
-    radial-gradient(45% 70% at 62% 38%, var(--g3) 0%, transparent 78%),
+    radial-gradient(55% 85% at 36% 72%, var(--g2) 0%, transparent var(--glow)),
+    radial-gradient(60% 95% at 88% 85%, var(--g4) 0%, transparent var(--glow)),
+    radial-gradient(45% 70% at 62% 38%, var(--g3) 0%, transparent calc(var(--glow) + 6%)),
     radial-gradient(120% 90% at 50% -20%, var(--g1) 0%, var(--g1) 30%, transparent 70%),
     var(--g1);
   display: grid;
