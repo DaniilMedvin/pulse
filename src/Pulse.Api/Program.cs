@@ -5,6 +5,7 @@ using Pulse.Api.Checks;
 using Pulse.Api.Data;
 using Pulse.Api.Monitors;
 using Pulse.Api.Notifications;
+using Pulse.Api.Status;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -78,5 +79,6 @@ if (!app.Services.GetRequiredService<IOptions<TelegramOptions>>().Value.Enabled)
 
 app.MapHealthChecks("/health");
 app.MapMonitorEndpoints();
+app.MapStatusEndpoints();
 
 app.Run();
