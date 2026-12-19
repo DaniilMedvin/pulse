@@ -10,17 +10,30 @@ const dotClass = { Up: "", Down: "is-down", Unknown: "is-unknown" };
 
 const $ = id => document.getElementById(id);
 
+function overallHtml(total, up, down) {
+  if (total === 0) return "";
+  if (down > 0) return `<span class="dot is-down"></span>${down} из ${total} не ${down === 1 ? "отвечает" : "отвечают"}`;
+  if (up === total) return `<span class="dot"></span>Все сервисы работают`;
+  return `<span class="dot is-unknown"></span>Ждём первых проверок`;
+}
+
 function render(status) {
   const total = status.monitors.length;
+  const up = status.monitors.filter(m => m.status === "Up").length;
   const down = status.monitors.filter(m => m.status === "Down").length;
   const updated = time(status.generatedAt);
 
-  $("overall").innerHTML = down === 0
-    ? `<span class="dot"></span>Все сервисы работают`
-    : `<span class="dot is-down"></span>${down} из ${total} не ${down === 1 ? "отвечает" : "отвечают"}`;
-  $("summary").innerHTML =
-    `<strong>${total - down} из ${total}</strong> сервисов отвечают. Обновлено в ${updated}, страница обновляется каждые 30&nbsp;секунд.`;
+  $("overall").innerHTML = overallHtml(total, up, down);
+  $("summary").innerHTML = total === 0
+    ? `Мониторов пока нет. Добавьте первый через <code>POST /api/monitors</code> — он появится здесь после первой проверки.`
+    : `<strong>${up} из ${total}</strong> сервисов отвечают. Обновлено в ${updated}, страница обновляется каждые 30&nbsp;секунд.`;
   $("hero-stamp").textContent = `обновлено ${updated}`;
+
+  if (total === 0) {
+    $("rail-list").innerHTML = "";
+    $("rows").innerHTML = `<p class="empty">Мониторов пока нет.</p>`;
+    return;
+  }
 
   $("rail-list").innerHTML = status.monitors.map(m =>
     `<li><a href="#m-${m.id}">${esc(m.name)}</a><sup class="${m.status === "Down" ? "is-down" : ""}">${m.uptime24h == null ? "—" : m.uptime24h.toLocaleString("ru-RU")}</sup></li>`
@@ -67,9 +80,32 @@ function render(status) {
   $("rows").onmouseleave = () => { tip.hidden = true; };
 }
 
+let lastStatus = null;
+
+// Сбой связи не стирает страницу: последние данные остаются, сверху — когда они получены
+function showOffline() {
+  const notice = $("offline");
+  notice.hidden = false;
+  if (lastStatus) {
+    notice.innerHTML = `<span class="dot is-down"></span>Нет связи с сервером. Показаны данные на ${time(lastStatus.generatedAt)}, пробуем снова каждые 30&nbsp;секунд.`;
+    return;
+  }
+  notice.innerHTML = `<span class="dot is-down"></span>Не удалось получить статус. Пробуем снова каждые 30&nbsp;секунд.`;
+  $("summary").textContent = "";
+  $("rows").innerHTML = `<p class="empty">Статус пока недоступен.</p>`;
+}
+
 async function load() {
-  const response = await fetch("/api/status", { cache: "no-store" });
-  render(await response.json());
+  try {
+    const response = await fetch("/api/status", { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    lastStatus = await response.json();
+    render(lastStatus);
+    $("offline").hidden = true;
+  } catch (e) {
+    console.warn("Pulse: status not loaded", e);
+    showOffline();
+  }
 }
 
 // Тема: явный выбор запоминаем, без выбора — как в системе. Сохранённую тему ставит скрипт в <head>

@@ -72,6 +72,7 @@ button { font: inherit; color: inherit; }
 .rail-block { padding: 22px; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
 .brand svg { width: 18px; height: 18px; }
+.rail-nav:has(.rail-list:empty) { display: none; }
 .rail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
 .rail-list a { color: var(--fg); text-decoration: none; font-size: 13.5px; }
 .rail-list a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -164,6 +165,11 @@ button { font: inherit; color: inherit; }
 .notes { color: var(--muted); font-size: 14px; display: grid; gap: 12px; align-content: start; max-width: 52ch; }
 .notes p { margin: 0; }
 .notes strong { color: var(--fg); font-weight: 500; }
+.notes p:empty { display: none; }
+.notes code { font-family: var(--font-data); font-size: 12.5px; color: var(--fg); }
+.notice { display: flex; align-items: baseline; gap: 8px; color: var(--fg); }
+.notice .dot { transform: translateY(-1px); }
+.empty { margin: 0; padding-block: 28px; color: var(--muted); font-size: 14px; }
 
 .monitors {
   padding-block: 8px 40px;

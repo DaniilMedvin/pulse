@@ -45,7 +45,8 @@
         <div class="overall" id="overall"></div>
       </div>
       <div class="notes">
-        <p id="summary"></p>
+        <p class="notice" id="offline" hidden></p>
+        <p id="summary">Загружаем статус…</p>
         <p>Uptime считается по числу проверок за 24&nbsp;часа и 7&nbsp;дней. Каждое деление полосы — одна проверка, новые справа. Время ответа — среднее по удачным проверкам за сутки.</p>
       </div>
     </section>
@@ -54,7 +55,7 @@
       <div class="row head" aria-hidden="true">
         <span>Сервис</span><span>Последние 60 проверок</span><span class="num">24 ч</span><span class="num">7 д</span><span class="num">Ответ</span>
       </div>
-      <div id="rows"></div>
+      <div id="rows"><p class="empty">Загружаем статус…</p></div>
     </section>
 
     <footer>Pulse — свой мониторинг доступности. Проверки раз в 10–60 секунд, история 30 дней.</footer>
