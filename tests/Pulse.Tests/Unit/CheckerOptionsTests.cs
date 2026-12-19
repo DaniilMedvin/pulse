@@ -11,6 +11,7 @@ public class CheckerOptionsTests
         TickSeconds = 10,
         TimeoutSeconds = 10,
         MaxParallelism = 10,
+        RetentionDays = 30,
         UserAgent = "Pulse/1.0",
     };
 
@@ -50,6 +51,18 @@ public class CheckerOptionsTests
     {
         var options = Valid();
         options.MaxParallelism = parallelism;
+        AssertValid(options, valid);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    [InlineData(CheckerOptions.MaxRetentionDays, true)]
+    [InlineData(CheckerOptions.MaxRetentionDays + 1, false)]
+    public void Retention_bounds(int days, bool valid)
+    {
+        var options = Valid();
+        options.RetentionDays = days;
         AssertValid(options, valid);
     }
 

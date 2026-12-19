@@ -25,8 +25,11 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
 
-        // Воркер менял бы статусы мониторов под ногами у тестов и ходил в сеть; кому нужен — добавляет сам
+        // Воркеры меняли бы и удаляли данные под ногами у тестов, CheckWorker ещё и ходил бы в сеть; кому нужен — добавляет сам
         builder.ConfigureTestServices(services =>
-            services.Remove(services.Single(d => d.ImplementationType == typeof(CheckWorker))));
+        {
+            services.Remove(services.Single(d => d.ImplementationType == typeof(CheckWorker)));
+            services.Remove(services.Single(d => d.ImplementationType == typeof(CleanupWorker)));
+        });
     }
 }
