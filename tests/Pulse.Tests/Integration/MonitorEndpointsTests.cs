@@ -80,12 +80,13 @@ public class MonitorEndpointsTests(ApiFactory factory)
     public async Task Put_changing_target_resets_status(string url, int expectedStatus)
     {
         var monitor = await CreateAsync();
-        await MarkUpAsync(monitor.Id);
+        await MarkDownAsync(monitor.Id);
 
         var updated = await PutAsync(monitor.Id, new MonitorRequest("Renamed", url, 60, expectedStatus));
 
         Assert.Equal(MonitorStatus.Unknown, updated.LastStatus);
         Assert.Null(updated.LastCheckedAt);
+        Assert.Null(await GetDownSinceAsync(monitor.Id));
         Assert.Equal(("Renamed", url, expectedStatus), (updated.Name, updated.Url, updated.ExpectedStatus));
     }
 
@@ -182,5 +183,22 @@ public class MonitorEndpointsTests(ApiFactory factory)
         await db.Monitors.Where(m => m.Id == id).ExecuteUpdateAsync(s => s
             .SetProperty(m => m.LastStatus, MonitorStatus.Up)
             .SetProperty(m => m.LastCheckedAt, DateTimeOffset.UtcNow));
+    }
+
+    private async Task MarkDownAsync(int id)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Monitors.Where(m => m.Id == id).ExecuteUpdateAsync(s => s
+            .SetProperty(m => m.LastStatus, MonitorStatus.Down)
+            .SetProperty(m => m.LastCheckedAt, DateTimeOffset.UtcNow)
+            .SetProperty(m => m.DownSince, DateTimeOffset.UtcNow));
+    }
+
+    private async Task<DateTimeOffset?> GetDownSinceAsync(int id)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+            .Monitors.Where(m => m.Id == id).Select(m => m.DownSince).SingleAsync();
     }
 }

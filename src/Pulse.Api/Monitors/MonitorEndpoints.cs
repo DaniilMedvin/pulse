@@ -55,6 +55,7 @@ public static class MonitorEndpoints
             {
                 monitor.LastStatus = MonitorStatus.Unknown;
                 monitor.LastCheckedAt = null;
+                monitor.DownSince = null;
             }
 
             monitor.Name = request.Name;

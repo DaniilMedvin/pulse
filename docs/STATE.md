@@ -12,7 +12,7 @@
 
 **Где сейчас:** этапы 1–3 влиты. S4.1 Telegram, ветка `feature/S4-1-telegram`.
 
-**Что делаем прямо сейчас:** S4.1, часть 4 — `down_since` и уведомления из `CheckRunner`. Готово: `TelegramOptions` (пустой токен — выключено, предупреждение при старте; токен без `ChatId` роняет старт); `StatusTransition.ShouldNotify` — юнит-тесты на все 9 переходов; `TelegramNotifier` (таймаут 10 с, сбой — `Warning`, остановка пробрасывается, токена в логе нет — проверено тестом) и `StatusMessage`. Длительность падения — колонка `down_since` (D14), в части 4.
+**Что делаем прямо сейчас:** S4.1, часть 5 — живая проверка с ботом (@rilay_pulse_bot, токен и чат в User Secrets). Готово: часть 4 — `down_since` (миграция, ставится на переходе в `Down`, обнуляется на `Up` и в `PUT`), `CheckRunner` шлёт после `SaveChangesAsync`, сбой Telegram тик не роняет; 4 мутации ловятся. Ранее: `TelegramOptions` (пустой токен — выключено, предупреждение при старте; токен без `ChatId` роняет старт); `StatusTransition.ShouldNotify` — юнит-тесты на все 9 переходов; `TelegramNotifier` (таймаут 10 с, сбой — `Warning`, остановка пробрасывается, токена в логе нет — проверено тестом) и `StatusMessage`. Длительность падения — колонка `down_since` (D14), в части 4.
 
 **Продолжить на другом устройстве** (в git этого нет): SDK 11, Docker; `cp .env.example .env` с новым паролем; `docker compose up -d --wait`; `dotnet tool restore`; строка подключения в User Secrets — команда в README. `docs/STYLE.md` пустой, заполняем перед S5.2.
 
