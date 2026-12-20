@@ -238,7 +238,7 @@
 1. Таблица `users`, миграция, `PasswordHasher<T>`, команда `hash-password`.
 2. `OwnerOptions` и `OwnerBootstrapper` при старте после миграций.
 3. Cookie: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`. На API 401 вместо редиректа. Ограничение попыток входа. Все эндпоинты, кроме входа и `/health`, требуют вход.
-4. `GET/POST/DELETE /api/users` только для владельца (не владельцу 403). Владельца удалить нельзя.
+4. `GET/POST/DELETE /api/users` только для владельца (не владельцу 403). Владельца удалить нельзя. Cookie удалённого пользователя перестаёт работать сразу — `OnValidatePrincipal` проверяет, что пользователь есть в базе.
 
 **Подводные камни.**
 - Cookie-схема по умолчанию отвечает на API редиректом 302 на `/Account/Login`. Переопределить `OnRedirectToLogin` и `OnRedirectToAccessDenied` на 401 и 403.
@@ -285,12 +285,14 @@
 **Разбивка.**
 1. `Dockerfile` для API (многоэтапная сборка).
 2. Compose: `postgres` с томом и healthcheck, `api` с `depends_on: condition: service_healthy` и томом под ключи Data Protection, `test-nginx`.
-3. Секреты в `.env` (в `.gitignore`), пример — `.env.example`.
+3. Секреты в `.env` (в `.gitignore`), пример — `.env.example`. Владелец `rilay` — `Owner__Login` и `Owner__PasswordHash` тем же хешем, что локально.
 4. Проверка «Готово, когда» из раздела 4 на `test-nginx`.
 
 **Подводные камни.**
 - Внутри compose монитор на тестовый nginx — `http://test-nginx`, не `localhost`.
+- В хеше бывают `+`, `/` и `=`: в `.env` писать без кавычек и пробелов вокруг `=`, проверить старт.
 - Без тома под ключи Data Protection пересоздание контейнера выкидывает всех из входа.
+- За nginx с TLS приложение видит адрес прокси и `http`: лимит входа станет общим на всех, cookie — без `Secure`. Нужен `UseForwardedHeaders` с доверием только своему прокси.
 
 **Готово, когда.** `docker compose up` с нуля → сценарий «упал/поднялся» проходит целиком.
 

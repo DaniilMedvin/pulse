@@ -1,4 +1,7 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Pulse.Api.Checks;
@@ -47,6 +50,52 @@ builder.Services.AddOptions<OwnerOptions>()
 
 // Создание владельца при старте; scoped — нужен AppDbContext
 builder.Services.AddScoped<OwnerBootstrapper>();
+
+// Вход: лимит попыток из секции Auth
+builder.Services.AddOptions<AuthOptions>()
+    .BindConfiguration(AuthOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+// Вход по cookie (D15). HttpOnly — JS её не читает; SameSite=Strict — чужой сайт не отправит запрос от имени вошедшего
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "pulse_auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.ExpireTimeSpan = TimeSpan.FromDays(14);
+        options.SlidingExpiration = true;
+
+        // По умолчанию схема отвечает редиректом 302 на /Account/Login — для API нужен код, страница сама решит, куда идти
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+
+// Закрыто по умолчанию: эндпоинт без явного AllowAnonymous требует вход — забытый новый эндпоинт не окажется открытым
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+// Перебор пароля: попыток входа с одного IP в минуту — Auth:LoginAttemptsPerMinute, сверх — 429
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthEndpoints.LoginRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = http.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value.LoginAttemptsPerMinute,
+            Window = TimeSpan.FromMinutes(1),
+        }));
+});
 
 // Проверка сайтов — typed client. Встроенный таймаут выключен: его отмену не отличить от остановки, таймаут ставит SiteChecker
 builder.Services.AddHttpClient<SiteChecker>((sp, http) =>
@@ -100,7 +149,13 @@ if (!app.Services.GetRequiredService<IOptions<TelegramOptions>>().Value.Enabled)
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-app.MapHealthChecks("/health");
+// Статика выше проверки входа — открыта: в HTML и JS нет данных, данные отдаёт API под входом
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
+app.MapHealthChecks("/health").AllowAnonymous();
+app.MapAuthEndpoints();
 app.MapMonitorEndpoints();
 app.MapStatusEndpoints();
 

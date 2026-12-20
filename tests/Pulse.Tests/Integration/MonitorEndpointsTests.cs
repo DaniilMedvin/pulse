@@ -20,7 +20,7 @@ public class MonitorEndpointsTests(ApiFactory factory)
         Converters = { new JsonStringEnumConverter() },
     };
 
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateOwnerClient();
 
     [Fact]
     public async Task Post_valid_returns_201_with_location_and_unknown_status()
