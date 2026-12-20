@@ -12,7 +12,7 @@
 
 **Где сейчас:** этапы 1–5 и S6.1–S6.2 влиты. Этап 6 перепланирован (D15–D17): вход и пользователи, свои мониторы и боты, страница управления, compose, Rampa.
 
-**Что делаем прямо сейчас:** S6.4 готов, PR из `feature/S6-4-compose` ждёт слияния. Проверка «с нуля» с сообщением в Telegram перенесена на сервер — первым делом в S6.5: `up` на чистом сервере, монитор на `http://test-nginx`, `stop`/`start` — «упал»/«поднялся» в Telegram, затем Rampa. CI на GitHub не работает до сброса лимитов — сборку и тесты гоняем локально.
+**Что делаем прямо сейчас:** S6.5, ветка `feature/S6-5-rampa`. Pulse на сервере Rampa: `~/pulse`, `PULSE_PORT=8090` (8080 — rampa-dev-api), образ собран локально и передан `docker save | ssh docker load`; nginx-блок и сертификат — https://pulse.fishsnackmarket.com.ua (Cloudflare, Proxied). README со скриншотами и About на GitHub — готово. Ждём: разработчик задаёт новый пароль владельца (старый потерян) — хеш в User Secrets, затем в базу и `.env` на сервере и в локальную базу; потом бот, «упал/поднялся» на `test-nginx` (S6.4 «Готово, когда»), монитор на `https://dev.fishsnackmarket.com.ua`. CI на GitHub не работает до сброса лимитов.
 
 **Продолжить на другом устройстве** (в git этого нет): SDK 11, Docker; `cp .env.example .env` с новым паролем; `docker compose up -d --wait postgres` (без `postgres` поднимется и api — проверки пойдут дважды с `dotnet run`); `dotnet tool restore`; строка подключения и владелец `Owner:Login` = `rilay`, `Owner:PasswordHash` (хеш из `dotnet run -- hash-password`, пароль знает разработчик) в User Secrets — команды в README. На сервере владелец тот же, в `.env` (S6.4). Хеш в git не коммитим. Бот @rilay_pulse_bot у `rilay` задан через `PUT /api/me/telegram` (в базе).
 
@@ -29,7 +29,7 @@
 | 3. История (день 3) | готово, S3.1–S3.2 влиты |
 | 4. Уведомления (день 4) | готово, S4.1 влит |
 | 5. Страница статуса (дни 5–6) | готово, S5.1–S5.2 влиты |
-| 6. Доступ и финал | S6.1–S6.3 влиты, S6.4 в PR, проверка с нуля — на сервере в S6.5 |
+| 6. Доступ и финал | S6.1–S6.4 влиты, S6.5: Pulse на сервере, README |
 
 **09.12.2026** — план, соглашения и архитектура в `CLAUDE.md` и `docs/`. Решения D1–D12. Платформа сменена на .NET 11 (D13).
 
@@ -75,6 +75,9 @@
 ### Дата — короткое название
 Что произошло. Как проявилось. Что помогло.
 ```
+
+### 20.12.2026 — `dotnet run` пишет «Сборка…» в stdout
+`$(dotnet run --project src/Pulse.Api -- hash-password)` в SDK 11 захватывает «Сборка…» перед хешем: в User Secrets лёг текст из двух строк, `user-secrets list` показал только «Сборка…». В S6.1 этого не было — подсказки мы сами перенесли в stderr, а теперь в stdout пишет SDK. `-v q` не помогает. Помогло: `dotnet build`, затем `dotnet run --no-build`; перед записью хеша куда-либо — проверка формата (84 символа, `AQAAAA`).
 
 ### 20.12.2026 — запрос через `TestServer.SendAsync` приходит «без тела»
 Тесту нужен свой `RemoteIpAddress` — `HttpClient` тестового сервера его не задаёт, запрос собран через `Server.SendAsync`. Login отвечал 400: «Implicit body inferred… but no body was provided», хотя `Body` и `ContentLength` заданы. Minimal API смотрит на `IHttpRequestBodyDetectionFeature.CanHaveBody`, а тестовый сервер выставил `false`. Помогло: свой признак с `CanHaveBody => true` в `Features`.
