@@ -19,8 +19,21 @@ public class StatusPageTests(ApiFactory factory)
         Assert.Contains("src=\"app.js\"", html);
     }
 
+    // Без входа: страница входа сама — статика, и ей нужны свои скрипт и стили до получения cookie
+    [Fact]
+    public async Task Login_page_is_served_without_sign_in()
+    {
+        var response = await _client.GetAsync("/login.html");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("id=\"login-form\"", html);
+        Assert.Contains("src=\"login.js\"", html);
+    }
+
     [Theory]
     [InlineData("/app.js", "text/javascript")]
+    [InlineData("/login.js", "text/javascript")]
     [InlineData("/styles.css", "text/css")]
     public async Task Page_assets_are_served(string path, string mediaType)
     {

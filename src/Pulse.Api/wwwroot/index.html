@@ -20,13 +20,22 @@
         Pulse
       </div>
     </div>
-    <nav class="rail-block rail-nav" aria-label="Сервисы">
+    <div class="rail-block rail-section account">
+      <span class="rail-label">Аккаунт</span>
+      <span class="who-name"><span id="who-login"></span><span class="chip" id="who-chip" hidden>владелец</span></span>
+    </div>
+    <nav class="rail-block rail-section rail-nav" aria-label="Сервисы">
+      <span class="rail-label">Сервисы</span>
       <ul class="rail-list" id="rail-list"></ul>
     </nav>
-    <div class="rail-block rail-meta">
-      <span class="meta-line">API · <code>/api/status</code></span>
-      <span class="meta-line">Уведомления · Telegram</span>
-      <button class="theme-toggle" id="theme-toggle" type="button">Тёмная тема</button>
+    <div class="rail-block rail-section settings">
+      <span class="rail-label">Настройки</span>
+      <div class="rail-stack">
+        <button class="rail-link" type="button" id="theme-toggle" aria-label="Сменить тему"><span>Тема</span><span class="chip" id="theme-chip"></span></button>
+      </div>
+    </div>
+    <div class="rail-block rail-exit">
+      <button class="rail-link quiet" type="button" id="logout"><span>Выйти</span></button>
     </div>
   </aside>
 
@@ -42,7 +51,9 @@
     <section class="intro">
       <div>
         <h1>Статус сервисов</h1>
-        <div class="overall" id="overall"></div>
+        <div class="intro-actions">
+          <div class="overall" id="overall"></div>
+        </div>
       </div>
       <div class="notes">
         <p class="notice" id="offline" hidden></p>
@@ -58,7 +69,7 @@
       <div id="rows"><p class="empty">Загружаем статус…</p></div>
     </section>
 
-    <footer>Pulse — свой мониторинг доступности. Проверки раз в 10–60 секунд, история 30 дней.</footer>
+    <footer>Pulse — свой мониторинг доступности. Видны только ваши мониторы, история 30 дней.</footer>
   </main>
 </div>
 <div class="tip" id="tip" hidden></div>
