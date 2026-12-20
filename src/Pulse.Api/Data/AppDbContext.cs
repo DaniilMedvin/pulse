@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Pulse.Api.Checks;
 using Pulse.Api.Monitors;
+using Pulse.Api.Users;
 
 namespace Pulse.Api.Data;
 
@@ -8,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<SiteMonitor> Monitors => Set<SiteMonitor>();
     public DbSet<Check> Checks => Set<Check>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,5 +28,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         // Сводка по монитору за период: WHERE monitor_id = ? AND checked_at >= ?
         modelBuilder.Entity<Check>()
             .HasIndex(c => new { c.MonitorId, c.CheckedAt });
+
+        // Вход ищет по логину; уникальность держит база, а не проверка перед INSERT
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.Login)
+            .IsUnique();
     }
 }

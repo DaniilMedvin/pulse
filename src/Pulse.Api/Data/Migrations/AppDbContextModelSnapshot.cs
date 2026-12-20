@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219203757_AddDownSince";
+    public override string LastMigrationId => "20261220105002_AddUsers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -117,6 +117,43 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_monitors");
 
                 b.ToTable("monitors");
+            });
+
+        modelBuilder.Entity("Pulse.Api.Users.User", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<bool>("IsOwner")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_owner");
+
+                b.Property<string>("Login")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("login");
+
+                b.Property<string>("PasswordHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("password_hash");
+
+                b.HasKey("Id")
+                    .HasName("pk_users");
+
+                b.HasIndex("Login")
+                    .IsUnique()
+                    .HasDatabaseName("ix_users_login");
+
+                b.ToTable("users");
             });
 
         modelBuilder.Entity("Pulse.Api.Checks.Check", b =>
