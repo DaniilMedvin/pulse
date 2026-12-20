@@ -39,6 +39,15 @@ builder.Services.AddOptions<TelegramOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
+// Владелец из Owner:* (User Secrets / .env): Login и хеш пароля. Пусто — без владельца, половина или пароль вместо хеша — роняет старт
+builder.Services.AddOptions<OwnerOptions>()
+    .BindConfiguration(OwnerOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+// Создание владельца при старте; scoped — нужен AppDbContext
+builder.Services.AddScoped<OwnerBootstrapper>();
+
 // Проверка сайтов — typed client. Встроенный таймаут выключен: его отмену не отличить от остановки, таймаут ставит SiteChecker
 builder.Services.AddHttpClient<SiteChecker>((sp, http) =>
 {
@@ -76,7 +85,12 @@ var app = builder.Build();
 
 // Схема базы обновляется при старте, до приёма запросов (D8)
 using (var scope = app.Services.CreateScope())
+{
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+
+    // Владелец при первом старте — после миграций (нужна таблица users), до приёма запросов (D15)
+    await scope.ServiceProvider.GetRequiredService<OwnerBootstrapper>().RunAsync(app.Lifetime.ApplicationStopping);
+}
 
 // Выключенные уведомления не должны пройти незамеченными — одна строка в лог при старте
 if (!app.Services.GetRequiredService<IOptions<TelegramOptions>>().Value.Enabled)
