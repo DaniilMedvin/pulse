@@ -4,22 +4,59 @@ services:
   postgres:
     image: postgres:17
     container_name: pulse-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    # Только локально: 5432 и 5433 заняты базами Store и TaskTracker
+    # Только с этой машины: для dotnet run и psql. 5432 и 5433 заняты базами Store и TaskTracker
     ports:
       - "127.0.0.1:5434:5432"
     # Данные базы переживают пересоздание контейнера
     volumes:
       - pulse-data:/var/lib/postgresql/data
-    # Готовность базы — по ней api будет ждать старта в S6.1
+    # Готовность базы — по ней api ждёт старта
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
 
+  api:
+    build: .
+    image: pulse-api
+    container_name: pulse-api
+    restart: unless-stopped
+    # Миграции идут при старте (D8) — база должна уже принимать соединения, а не просто запуститься
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Пароль базы без «;» — это разделитель строки подключения
+      ConnectionStrings__Postgres: Host=postgres;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Owner__Login: ${OWNER_LOGIN}
+      Owner__PasswordHash: ${OWNER_PASSWORD_HASH}
+      # nginx с машины приходит в контейнер со шлюза этой сети — только ему верим X-Forwarded-* (D18)
+      ForwardedHeaders__KnownNetwork: ${PULSE_SUBNET:-172.30.0.0/24}
+    # Только с этой машины: снаружи — через nginx с TLS. Docker открывает порты в обход ufw, адрес 127.0.0.1 обязателен
+    ports:
+      - "127.0.0.1:${PULSE_PORT:-8080}:8080"
+    # Ключи Data Protection: без тома пересоздание контейнера выкидывает всех из входа
+    volumes:
+      - pulse-keys:/home/app/.aspnet/DataProtection-Keys
+
+  # Сайт для проверки «упал/поднялся»: монитор на http://test-nginx, docker compose stop/start test-nginx
+  test-nginx:
+    image: nginx:1.27-alpine
+    container_name: pulse-test-nginx
+
+# Подсеть задана явно: на неё ссылается доверие прокси выше. Не должна пересекаться с другими сетями Docker на машине
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${PULSE_SUBNET:-172.30.0.0/24}
+
 volumes:
   pulse-data:
+  pulse-keys:

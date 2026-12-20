@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Pulse.Api.Checks;
@@ -94,6 +95,20 @@ builder.Services.AddRateLimiter(options =>
         }));
 });
 
+// За своим nginx (D18): IP клиента и https — из X-Forwarded-*, но только от подсети compose. Пусто — заголовкам не верим
+var proxyNetwork = builder.Configuration["ForwardedHeaders:KnownNetwork"];
+if (!string.IsNullOrWhiteSpace(proxyNetwork))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        // По умолчанию доверен loopback: внутри контейнера это сам контейнер, а не nginx
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(proxyNetwork));
+    });
+}
+
 // Проверка сайтов — typed client. Встроенный таймаут выключен: его отмену не отличить от остановки, таймаут ставит SiteChecker
 builder.Services.AddHttpClient<SiteChecker>((sp, http) =>
 {
@@ -137,6 +152,9 @@ using (var scope = app.Services.CreateScope())
     // Владелец при первом старте — после миграций (нужна таблица users), до приёма запросов (D15)
     await scope.ServiceProvider.GetRequiredService<OwnerBootstrapper>().RunAsync(app.Lifetime.ApplicationStopping);
 }
+
+// Первым: лимит входа и cookie ниже должны видеть уже настоящий IP и схему. Без настройки KnownNetwork ничего не делает
+app.UseForwardedHeaders();
 
 // Страница статуса из wwwroot: «/» отдаёт index.html, сборки фронта нет (D9)
 app.UseDefaultFiles();

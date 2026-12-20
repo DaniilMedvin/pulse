@@ -13,7 +13,7 @@
 
 ```bash
 cp .env.example .env              # поменять POSTGRES_PASSWORD
-docker compose up -d --wait       # PostgreSQL на 127.0.0.1:5434
+docker compose up -d --wait postgres   # только база, 127.0.0.1:5434: api из compose гонял бы проверки параллельно с dotnet run
 dotnet user-secrets set "ConnectionStrings:Postgres" \
   "Host=localhost;Port=5434;Database=pulse;Username=pulse;Password=<пароль из .env>" \
   --project src/Pulse.Api
@@ -32,6 +32,15 @@ dotnet run --project src/Pulse.Api
 curl -c jar -X POST localhost:<порт>/api/auth/login -H 'Content-Type: application/json' -d '{"login":"<логин>","password":"<пароль>"}'
 curl -b jar -X PUT localhost:<порт>/api/me/telegram -H 'Content-Type: application/json' -d '{"botToken":"<токен>","chatId":"<chat_id>"}'
 ```
+
+## Всё в Docker
+
+```bash
+cp .env.example .env              # пароль базы, OWNER_LOGIN и OWNER_PASSWORD_HASH
+docker compose up -d --build --wait
+```
+
+Страница — `http://127.0.0.1:8080`. Наружу — через nginx с TLS на машине, он передаёт `X-Forwarded-For` и `X-Forwarded-Proto` (D18).
 
 ## Тесты
 
