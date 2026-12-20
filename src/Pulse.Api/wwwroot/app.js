@@ -33,7 +33,19 @@ function overallHtml(total, up, down) {
 
 const overallClass = (total, up, down) => "overall" + (down > 0 ? " down" : total > 0 && up === total ? " ok" : "");
 
+// Удаление подтверждается в самой строке: id монитора, у которого сейчас открыт вопрос «Удалить?»
+let confirming = null;
+
+const rowActions = m => confirming === m.id
+  ? `<div class="confirm" role="group" aria-label="Подтверждение удаления">Удалить вместе с историей?
+       <button class="btn danger" type="button" data-delete="${m.id}">Удалить</button>
+       <button class="text-btn" type="button" data-cancel>Отмена</button></div>`
+  : `<div class="row-actions">
+       <button class="text-btn" type="button" data-edit="${m.id}">Изменить</button>
+       <button class="text-btn danger" type="button" data-ask="${m.id}">Удалить</button></div>`;
+
 function render(status) {
+  const focusDelete = document.activeElement?.dataset?.delete != null;
   const total = status.monitors.length;
   const up = status.monitors.filter(m => m.status === "Up").length;
   const down = status.monitors.filter(m => m.status === "Down").length;
@@ -42,7 +54,7 @@ function render(status) {
   $("overall").className = overallClass(total, up, down);
   $("overall").innerHTML = overallHtml(total, up, down);
   $("summary").innerHTML = total === 0
-    ? `Мониторов пока нет. Добавьте первый через <code>POST /api/monitors</code> — он появится здесь после первой проверки.`
+    ? `Мониторов пока нет. Нажмите «Добавить монитор» — он появится здесь после первой проверки.`
     : `<strong>${up} из ${total}</strong> сервисов отвечают. Обновлено в ${updated}, страница обновляется ${REFRESH_TEXT}.`;
   $("hero-stamp").textContent = `обновлено ${updated}`;
 
@@ -72,6 +84,7 @@ function render(status) {
       <div class="row" id="m-${m.id}">
         <div class="name">${esc(m.name)}
           <div class="state"><span class="dot ${dotClass[m.status]}"></span>${stateText[m.status]}</div>
+          ${rowActions(m)}
         </div>
         <div class="bar-wrap">
           <div class="bar" role="img" aria-label="${label}">${pad}${ticks}</div>
@@ -82,6 +95,9 @@ function render(status) {
         <div class="num ${m.avgResponseMs24h == null ? "is-empty" : ""}"><small>ответ</small>${ms(m.avgResponseMs24h)}</div>
       </div>`;
   }).join("");
+
+  // Перерисовка раз в 10 с пересоздаёт кнопки — вернуть фокус на подтверждение, если он там был
+  if (focusDelete) document.querySelector(`[data-delete="${confirming}"]`)?.focus();
 
   const tip = $("tip");
   $("rows").onmouseover = e => {
@@ -125,6 +141,144 @@ async function load() {
     showOffline();
   }
 }
+
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.hidden = true; }, 3000);
+}
+
+// Ключи ошибок — как в ValidationProblem от API (MonitorRequest.Validate)
+const monitorFields = { name: "m-name", url: "m-url", intervalSeconds: "m-interval", expectedStatus: "m-status" };
+
+function showFieldErrors(fields, errors) {
+  for (const id of Object.values(fields)) {
+    $(`${id}-err`).textContent = "";
+    $(id).removeAttribute("aria-invalid");
+  }
+  let first = null;
+  for (const [key, messages] of Object.entries(errors)) {
+    const id = fields[key];
+    if (!id) continue;
+    $(`${id}-err`).textContent = messages.join(" ");
+    $(id).setAttribute("aria-invalid", "true");
+    first ??= $(id);
+  }
+  first?.focus();
+}
+
+function showDialogError(id, text) {
+  $(id).hidden = !text;
+  $(id).innerHTML = text ? `<span class="dot is-down"></span>` : "";
+  if (text) $(id).append(text);
+}
+
+let editingId = null;
+
+async function openMonitor(id) {
+  editingId = id ?? null;
+  let monitor = { name: "", url: "", intervalSeconds: 60, expectedStatus: 200 };
+  if (id != null) {
+    try {
+      const response = await api(`/api/monitors/${id}`);
+      if (response.status === 404) {
+        toast("Монитор уже удалён");
+        load();
+        return;
+      }
+      monitor = await response.json();
+    } catch (e) {
+      if (!leaving) toast("Нет связи с сервером");
+      return;
+    }
+  }
+  $("monitor-title").textContent = id != null ? "Изменить монитор" : "Новый монитор";
+  $("monitor-submit").textContent = id != null ? "Сохранить" : "Добавить";
+  $("monitor-reset-note").hidden = id == null;
+  $("m-name").value = monitor.name;
+  $("m-url").value = monitor.url;
+  $("m-interval").value = monitor.intervalSeconds;
+  $("m-status").value = monitor.expectedStatus;
+  showFieldErrors(monitorFields, {});
+  showDialogError("monitor-error", "");
+  $("monitor-dialog").showModal();
+  $("m-name").focus();
+}
+
+// Целое из поля; иначе null — сервер получил бы NaN как null и ответил 400 без указания поля
+const intOrNull = v => /^\s*-?\d+\s*$/.test(v) ? Number(v) : null;
+
+$("monitor-form").onsubmit = async e => {
+  e.preventDefault();
+  const interval = intOrNull($("m-interval").value);
+  const status = intOrNull($("m-status").value);
+  const local = {};
+  if (interval == null) local.intervalSeconds = ["Целое число секунд"];
+  if (status == null) local.expectedStatus = ["Целое число, например 200"];
+  if (Object.keys(local).length) {
+    showFieldErrors(monitorFields, local);
+    return;
+  }
+
+  $("monitor-submit").disabled = true;
+  try {
+    const response = await api(editingId == null ? "/api/monitors" : `/api/monitors/${editingId}`, {
+      method: editingId == null ? "POST" : "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: $("m-name").value.trim(), url: $("m-url").value.trim(), intervalSeconds: interval, expectedStatus: status }),
+    });
+    if (response.status === 400) {
+      showFieldErrors(monitorFields, (await response.json()).errors ?? {});
+      return;
+    }
+    if (response.status === 404) {
+      $("monitor-dialog").close();
+      toast("Монитор уже удалён");
+    } else if (!response.ok) {
+      showDialogError("monitor-error", `Сервер ответил ${response.status}. Попробуйте ещё раз.`);
+      return;
+    } else {
+      $("monitor-dialog").close();
+      toast(editingId == null ? "Монитор добавлен — первая проверка на ближайшем тике" : "Монитор сохранён");
+    }
+    load();
+  } catch {
+    if (!leaving) showDialogError("monitor-error", "Нет связи с сервером. Изменения не сохранены.");
+  } finally {
+    $("monitor-submit").disabled = false;
+  }
+};
+
+async function deleteMonitor(id) {
+  try {
+    const response = await api(`/api/monitors/${id}`, { method: "DELETE" });
+    toast(response.ok || response.status === 404 ? "Монитор удалён" : `Не удалось удалить: ${response.status}`);
+  } catch {
+    if (!leaving) toast("Нет связи с сервером. Монитор не удалён.");
+  }
+  confirming = null;
+  load();
+}
+
+$("add-monitor").onclick = () => openMonitor();
+
+// Кнопки в строках перерисовываются, поэтому обработчик один — на документе
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.matches("[data-close]")) b.closest("dialog").close();
+  else if (b.dataset.edit) openMonitor(Number(b.dataset.edit));
+  else if (b.dataset.ask) {
+    confirming = Number(b.dataset.ask);
+    if (lastStatus) render(lastStatus);
+    document.querySelector(`[data-delete="${confirming}"]`)?.focus();
+  } else if (b.matches("[data-cancel]")) {
+    confirming = null;
+    if (lastStatus) render(lastStatus);
+  } else if (b.dataset.delete) deleteMonitor(Number(b.dataset.delete));
+});
 
 async function loadMe() {
   try {
