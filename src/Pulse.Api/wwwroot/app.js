@@ -12,6 +12,18 @@ const dotClass = { Up: "", Down: "is-down", Unknown: "is-unknown" };
 
 const $ = id => document.getElementById(id);
 
+// Нет входа (cookie нет, истекла, пользователя удалили) — на страницу входа. Флаг глушит «нет связи», пока браузер уходит
+let leaving = false;
+async function api(path, options) {
+  const response = await fetch(path, { cache: "no-store", ...options });
+  if (response.status === 401) {
+    leaving = true;
+    location.replace("/login.html");
+    throw new Error("Not signed in");
+  }
+  return response;
+}
+
 function overallHtml(total, up, down) {
   if (total === 0) return "";
   if (down > 0) return `<span class="dot is-down"></span>${down} из ${total} не ${down === 1 ? "отвечает" : "отвечают"}`;
@@ -19,12 +31,15 @@ function overallHtml(total, up, down) {
   return `<span class="dot is-unknown"></span>Ждём первых проверок`;
 }
 
+const overallClass = (total, up, down) => "overall" + (down > 0 ? " down" : total > 0 && up === total ? " ok" : "");
+
 function render(status) {
   const total = status.monitors.length;
   const up = status.monitors.filter(m => m.status === "Up").length;
   const down = status.monitors.filter(m => m.status === "Down").length;
   const updated = time(status.generatedAt);
 
+  $("overall").className = overallClass(total, up, down);
   $("overall").innerHTML = overallHtml(total, up, down);
   $("summary").innerHTML = total === 0
     ? `Мониторов пока нет. Добавьте первый через <code>POST /api/monitors</code> — он появится здесь после первой проверки.`
@@ -38,7 +53,7 @@ function render(status) {
   }
 
   $("rail-list").innerHTML = status.monitors.map(m =>
-    `<li><a href="#m-${m.id}">${esc(m.name)}</a><sup class="${m.status === "Down" ? "is-down" : ""}">${m.uptime24h == null ? "—" : m.uptime24h.toLocaleString("ru-RU")}</sup></li>`
+    `<li><a href="#m-${m.id}">${esc(m.name)}</a><span class="chip ${m.status === "Down" ? "down" : ""}">${m.uptime24h == null ? "—" : m.uptime24h.toLocaleString("ru-RU")}</span></li>`
   ).join("");
 
   $("rows").innerHTML = status.monitors.map(m => {
@@ -99,23 +114,42 @@ function showOffline() {
 
 async function load() {
   try {
-    const response = await fetch("/api/status", { cache: "no-store" });
+    const response = await api("/api/status");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     lastStatus = await response.json();
     render(lastStatus);
     $("offline").hidden = true;
   } catch (e) {
+    if (leaving) return;
     console.warn("Pulse: status not loaded", e);
     showOffline();
   }
 }
+
+async function loadMe() {
+  try {
+    const me = await (await api("/api/auth/me")).json();
+    $("who-login").textContent = me.login;
+    $("who-chip").hidden = !me.isOwner;
+  } catch {
+    // Сбой связи покажет load(); 401 уже увёл на вход
+  }
+}
+
+$("logout").onclick = async () => {
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } finally {
+    location.replace("/login.html");
+  }
+};
 
 // Тема: явный выбор запоминаем, без выбора — как в системе. Сохранённую тему ставит скрипт в <head>
 const root = document.documentElement;
 const toggle = $("theme-toggle");
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : systemDark.matches;
-const syncToggle = () => { toggle.textContent = isDark() ? "Светлая тема" : "Тёмная тема"; };
+const syncToggle = () => { $("theme-chip").textContent = isDark() ? "тёмная" : "светлая"; };
 toggle.onclick = () => {
   root.dataset.theme = isDark() ? "light" : "dark";
   try { localStorage.setItem("pulse-theme", root.dataset.theme); } catch {}
@@ -124,6 +158,7 @@ toggle.onclick = () => {
 systemDark.addEventListener("change", syncToggle);
 syncToggle();
 
+loadMe();
 load();
 // Скрытая вкладка не ходит в API; браузер в фоне всё равно усыпляет таймеры, поэтому при возврате — сразу свежие данные
 setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);

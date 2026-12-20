@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Вход — Pulse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <!-- Тема до первой отрисовки: иначе страница мигнёт системной темой, пока грузится скрипт -->
+  <script>try { var t = localStorage.getItem("pulse-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div class="login">
+  <section class="hero" aria-label="Pulse">
+    <div class="hero-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l3-7 5 14 3-7h5"/></svg>
+      Pulse
+    </div>
+  </section>
+  <main class="login-body">
+    <form class="login-form" id="login-form" novalidate>
+      <h1>Вход</h1>
+      <p class="banner" id="login-error" role="alert" hidden></p>
+      <div class="fields">
+        <div class="field">
+          <label for="login">Логин</label>
+          <input id="login" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="field">
+          <label for="password">Пароль</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+      </div>
+      <button class="btn" type="submit" id="submit">Войти</button>
+      <p class="login-foot">Аккаунт выдаёт владелец. Регистрации нет.</p>
+    </form>
+  </main>
+</div>
+<script src="login.js"></script>
+</body>
+</html>
