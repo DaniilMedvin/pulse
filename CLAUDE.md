@@ -131,7 +131,7 @@ created_at        timestamptz
 | POST | `/api/auth/login` | Вход, ставит cookie. Единственный, кроме `/health`, без входа |
 | POST | `/api/auth/logout` | Выход |
 | GET | `/api/auth/me` | Кто вошёл: логин, владелец ли |
-| GET/POST/DELETE | `/api/users`, `/api/users/{id}` | Пользователи, только владелец |
+| GET/POST/DELETE | `/api/users`, `/api/users/{id}` | Пользователи, только владелец. Логин занят — 400, владельца удалить — 409 |
 | GET/PUT | `/api/me/telegram` | Свой бот: токен только на запись, `chat_id` |
 | GET | `/api/monitors` | Список своих мониторов |
 | GET | `/api/monitors/{id}` | Один монитор |

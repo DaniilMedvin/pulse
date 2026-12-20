@@ -19,6 +19,8 @@ public class AuthEndpointsTests(ApiFactory factory)
     [InlineData("DELETE", "/api/monitors/1")]
     [InlineData("GET", "/api/status")]
     [InlineData("GET", "/api/auth/me")]
+    [InlineData("GET", "/api/users")]
+    [InlineData("DELETE", "/api/users/1")]
     public async Task Api_without_cookie_returns_401_not_redirect(string method, string path)
     {
         var response = await _anonymous.SendAsync(new HttpRequestMessage(new HttpMethod(method), path)

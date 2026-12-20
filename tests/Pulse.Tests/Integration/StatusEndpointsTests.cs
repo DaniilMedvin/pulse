@@ -103,7 +103,7 @@ public class StatusEndpointsTests : IDisposable
     public async Task Monitor_without_checks_has_empty_bar() =>
         Assert.Empty((await GetSummaryAsync(await AddMonitorAsync(MonitorStatus.Unknown))).LastChecks);
 
-    // Нет N+1: число запросов не растёт с числом мониторов (в общей базе их десятки от других тестов)
+    // Нет N+1: число запросов не растёт с числом мониторов (в общей базе их десятки от других тестов). Плюс один — проверка пользователя из cookie
     [Fact]
     public async Task Status_takes_three_queries_regardless_of_monitor_count()
     {
@@ -117,8 +117,11 @@ public class StatusEndpointsTests : IDisposable
 
         await client.GetStringAsync("/api/status");
 
-        Assert.Equal(3, logs.Entries.Count(e => e.Category == "Microsoft.EntityFrameworkCore.Database.Command"
-            && e.Message.StartsWith("Executed DbCommand")));
+        var queries = logs.Entries
+            .Where(e => e.Category == "Microsoft.EntityFrameworkCore.Database.Command" && e.Message.StartsWith("Executed DbCommand"))
+            .ToList();
+        Assert.Single(queries, q => q.Message.Contains("FROM users"));
+        Assert.Equal(3, queries.Count(q => !q.Message.Contains("FROM users")));
     }
 
     private async Task<MonitorSummary> GetSummaryAsync(int id)

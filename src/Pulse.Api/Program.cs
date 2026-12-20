@@ -67,6 +67,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromDays(14);
         options.SlidingExpiration = true;
 
+        // Каждый запрос с cookie: пользователь ещё есть в базе — один запрос по первичному ключу
+        options.Events.OnValidatePrincipal = UserClaims.RejectDeletedUserAsync;
+
         // По умолчанию схема отвечает редиректом 302 на /Account/Login — для API нужен код, страница сама решит, куда идти
         options.Events.OnRedirectToLogin = context =>
         {
@@ -156,6 +159,7 @@ app.UseRateLimiter();
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapAuthEndpoints();
+app.MapUserEndpoints();
 app.MapMonitorEndpoints();
 app.MapStatusEndpoints();
 
