@@ -37,6 +37,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Owner:Login", OwnerLogin);
         builder.UseSetting("Owner:PasswordHash", Passwords.Hash(OwnerPassword));
 
+        // Каждый тестовый клиент входит заново, все с одного адреса — боевой лимит 5 в минуту уронил бы прогон
+        builder.UseSetting("Auth:LoginAttemptsPerMinute", "1000");
+
         // Воркеры меняли бы и удаляли данные под ногами у тестов, CheckWorker ещё и ходил бы в сеть; кому нужен — добавляет сам
         builder.ConfigureTestServices(services =>
         {

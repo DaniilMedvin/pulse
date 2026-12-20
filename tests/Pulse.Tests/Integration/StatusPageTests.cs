@@ -33,7 +33,7 @@ public class StatusPageTests(ApiFactory factory)
     [Fact]
     public async Task Api_is_not_shadowed_by_static_files()
     {
-        var response = await _client.GetAsync("/api/status");
+        var response = await factory.CreateOwnerClient().GetAsync("/api/status");
 
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
     }

@@ -12,6 +12,9 @@ public static class Passwords
 
     public static string Hash(string password) => Hasher.HashPassword(null!, password);
 
+    // Для входа с несуществующим логином: проверка против него занимает столько же, сколько против настоящего
+    public static readonly string DummyHash = Hash(Guid.NewGuid().ToString());
+
     public static bool Verify(string hash, string password) =>
         IsWellFormed(hash) && Hasher.VerifyHashedPassword(null!, hash, password) != PasswordVerificationResult.Failed;
 

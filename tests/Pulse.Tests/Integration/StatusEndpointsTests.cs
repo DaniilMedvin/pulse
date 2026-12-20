@@ -74,7 +74,7 @@ public class StatusEndpointsTests : IDisposable
     {
         var id = await AddMonitorAsync(MonitorStatus.Down, (Now.AddHours(-1), false, 10000));
 
-        var body = await _app.CreateClient().GetStringAsync("/api/status");
+        var body = await _app.CreateOwnerClient().GetStringAsync("/api/status");
 
         Assert.Contains($"\"id\":{id}", body);
         Assert.DoesNotContain("example.com", body);
@@ -111,7 +111,7 @@ public class StatusEndpointsTests : IDisposable
             await AddMonitorAsync(MonitorStatus.Up, (Now.AddMinutes(-1), true, 100));
         var logs = new ListLoggerProvider();
         using var app = _app.WithWebHostBuilder(b => b.ConfigureLogging(l => l.AddProvider(logs)));
-        var client = app.CreateClient();
+        var client = app.CreateOwnerClient();
         await client.GetStringAsync("/health");
         logs.Entries.Clear();
 
@@ -123,7 +123,7 @@ public class StatusEndpointsTests : IDisposable
 
     private async Task<MonitorSummary> GetSummaryAsync(int id)
     {
-        var response = await _app.CreateClient().GetFromJsonAsync<StatusResponse>("/api/status", Json);
+        var response = await _app.CreateOwnerClient().GetFromJsonAsync<StatusResponse>("/api/status", Json);
         return response!.Monitors.Single(m => m.Id == id);
     }
 

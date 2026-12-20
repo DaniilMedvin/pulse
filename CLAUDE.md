@@ -142,7 +142,8 @@ created_at        timestamptz
 | GET | `/health` | Жив ли процесс |
 
 - Ошибки — `ProblemDetails` (`Results.ValidationProblem`, `Results.NotFound`).
-- Без входа — 401, не владелец на `/api/users` — 403, чужой монитор — 404 (D16).
+- Закрыто по умолчанию (`FallbackPolicy`): новый эндпоинт требует вход, открытый — только с явным `AllowAnonymous()`. Статика `wwwroot` открыта — данных в ней нет.
+- Без входа — 401 (не редирект), не владелец на `/api/users` — 403, чужой монитор — 404 (D16).
 - Входные данные: URL абсолютный и только `http`/`https`; интервал от 10 до 86400 секунд; ожидаемый код 100–599. Проверка в эндпоинте, без FluentValidation — один DTO.
 - JSON в `camelCase`, даты в ISO 8601 UTC.
 
