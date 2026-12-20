@@ -4,11 +4,12 @@ namespace Pulse.Api.Users;
 
 public static class HashPasswordCommand
 {
+    // Подсказки в stderr: в stdout только хеш, его можно забрать в переменную — HASH=$(dotnet run -- hash-password)
     public static int Run()
     {
-        Console.Write("Пароль: ");
+        Console.Error.Write("Пароль: ");
         var password = ReadSecret();
-        Console.Write("Ещё раз: ");
+        Console.Error.Write("Ещё раз: ");
 
         if (password != ReadSecret())
         {
@@ -41,7 +42,7 @@ public static class HashPasswordCommand
                 secret.Append(key.KeyChar);
         }
 
-        Console.WriteLine();
+        Console.Error.WriteLine();
         return secret.ToString();
     }
 }
