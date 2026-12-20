@@ -17,17 +17,20 @@ docker compose up -d --wait       # PostgreSQL на 127.0.0.1:5434
 dotnet user-secrets set "ConnectionStrings:Postgres" \
   "Host=localhost;Port=5434;Database=pulse;Username=pulse;Password=<пароль из .env>" \
   --project src/Pulse.Api
+# владелец создаётся при первом старте; хранится хеш, пароль вводится скрыто
+dotnet user-secrets set "Owner:Login" "<логин>" --project src/Pulse.Api
+dotnet user-secrets set "Owner:PasswordHash" "$(dotnet run --project src/Pulse.Api -- hash-password)" --project src/Pulse.Api
 dotnet run --project src/Pulse.Api
 ```
 
-Проверка: `curl http://localhost:<порт из вывода>/health` → `Healthy`.
+Проверка: `curl http://localhost:<порт из вывода>/health` → `Healthy`, в логе — `Owner <логин> created`.
 
-Уведомления в Telegram (без них приложение работает, в лог при старте — предупреждение):
+Уведомления в Telegram — у каждого пользователя свой бот, задаётся после входа:
 
 ```bash
 # токен — от @BotFather; chat_id — из https://api.telegram.org/bot<токен>/getUpdates после первого сообщения боту
-dotnet user-secrets set "Telegram:BotToken" "<токен>" --project src/Pulse.Api
-dotnet user-secrets set "Telegram:ChatId" "<chat_id>" --project src/Pulse.Api
+curl -c jar -X POST localhost:<порт>/api/auth/login -H 'Content-Type: application/json' -d '{"login":"<логин>","password":"<пароль>"}'
+curl -b jar -X PUT localhost:<порт>/api/me/telegram -H 'Content-Type: application/json' -d '{"botToken":"<токен>","chatId":"<chat_id>"}'
 ```
 
 ## Тесты

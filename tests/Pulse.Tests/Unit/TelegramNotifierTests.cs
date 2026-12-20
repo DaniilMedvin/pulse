@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Pulse.Api.Notifications;
 
 namespace Pulse.Tests.Unit;
@@ -23,7 +22,7 @@ public class TelegramNotifierTests
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
 
-        await notifier.SendAsync("🔴 упал", CancellationToken.None);
+        await notifier.SendAsync("123:abc", "42", "🔴 упал", CancellationToken.None);
 
         Assert.Equal(HttpMethod.Post, sent!.Method);
         Assert.Equal("https://api.telegram.org/bot123:abc/sendMessage", sent.RequestUri!.ToString());
@@ -34,21 +33,6 @@ public class TelegramNotifierTests
     }
 
     [Fact]
-    public async Task Disabled_sends_nothing()
-    {
-        var calls = 0;
-        var notifier = Create((_, _) =>
-        {
-            calls++;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
-        }, token: "");
-
-        await notifier.SendAsync("text", CancellationToken.None);
-
-        Assert.Equal(0, calls);
-    }
-
-    [Fact]
     public async Task Rejected_message_is_logged_not_thrown()
     {
         var notifier = Create((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
@@ -56,7 +40,7 @@ public class TelegramNotifierTests
             Content = new StringContent("""{"ok":false,"description":"Bad Request: chat not found"}"""),
         }));
 
-        await notifier.SendAsync("text", CancellationToken.None);
+        await notifier.SendAsync("123:abc", "42", "text", CancellationToken.None);
 
         var entry = Assert.Single(_logs.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
@@ -69,7 +53,7 @@ public class TelegramNotifierTests
     {
         var notifier = Create((_, _) => throw new HttpRequestException("Name or service not known (api.telegram.org:443)"));
 
-        await notifier.SendAsync("text", CancellationToken.None);
+        await notifier.SendAsync("123:abc", "42", "text", CancellationToken.None);
 
         Assert.Equal(LogLevel.Warning, Assert.Single(_logs.Entries).Level);
     }
@@ -79,7 +63,7 @@ public class TelegramNotifierTests
     {
         var notifier = Create(Hang, timeout: TimeSpan.FromMilliseconds(50));
 
-        await notifier.SendAsync("text", CancellationToken.None);
+        await notifier.SendAsync("123:abc", "42", "text", CancellationToken.None);
 
         Assert.Equal(LogLevel.Warning, Assert.Single(_logs.Entries).Level);
     }
@@ -90,7 +74,7 @@ public class TelegramNotifierTests
         var notifier = Create(Hang);
         using var stopping = new CancellationTokenSource();
 
-        var task = notifier.SendAsync("text", stopping.Token);
+        var task = notifier.SendAsync("123:abc", "42", "text", stopping.Token);
         await stopping.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
@@ -103,9 +87,7 @@ public class TelegramNotifierTests
         throw new UnreachableException();
     }
 
-    private TelegramNotifier Create(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send,
-        string token = "123:abc", TimeSpan? timeout = null) =>
+    private TelegramNotifier Create(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send, TimeSpan? timeout = null) =>
         new(new HttpClient(new StubHandler(send)) { Timeout = timeout ?? Timeout.InfiniteTimeSpan },
-            Options.Create(new TelegramOptions { BotToken = token, ChatId = "42" }),
             new LoggerFactory([_logs]).CreateLogger<TelegramNotifier>());
 }

@@ -36,12 +36,6 @@ builder.Services.AddOptions<CheckerOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-// Telegram: токен и чат из User Secrets / .env; пустой токен выключает уведомления
-builder.Services.AddOptions<TelegramOptions>()
-    .BindConfiguration(TelegramOptions.SectionName)
-    .ValidateDataAnnotations()
-    .ValidateOnStart();
-
 // Владелец из Owner:* (User Secrets / .env): Login и хеш пароля. Пусто — без владельца, половина или пароль вместо хеша — роняет старт
 builder.Services.AddOptions<OwnerOptions>()
     .BindConfiguration(OwnerOptions.SectionName)
@@ -143,10 +137,6 @@ using (var scope = app.Services.CreateScope())
     // Владелец при первом старте — после миграций (нужна таблица users), до приёма запросов (D15)
     await scope.ServiceProvider.GetRequiredService<OwnerBootstrapper>().RunAsync(app.Lifetime.ApplicationStopping);
 }
-
-// Выключенные уведомления не должны пройти незамеченными — одна строка в лог при старте
-if (!app.Services.GetRequiredService<IOptions<TelegramOptions>>().Value.Enabled)
-    app.Logger.LogWarning("Telegram:BotToken is empty, notifications are disabled");
 
 // Страница статуса из wwwroot: «/» отдаёт index.html, сборки фронта нет (D9)
 app.UseDefaultFiles();

@@ -22,13 +22,11 @@ public class TelegramNotifierRegistrationTests(ApiFactory factory)
         });
         var logs = new ListLoggerProvider();
         using var app = factory.WithWebHostBuilder(b => b
-            .UseSetting("Telegram:BotToken", Token)
-            .UseSetting("Telegram:ChatId", "42")
             .ConfigureLogging(l => l.AddProvider(logs))
             .ConfigureServices(services =>
                 services.AddHttpClient<TelegramNotifier>().ConfigurePrimaryHttpMessageHandler(() => stub)));
 
-        await app.Services.GetRequiredService<TelegramNotifier>().SendAsync("text", CancellationToken.None);
+        await app.Services.GetRequiredService<TelegramNotifier>().SendAsync(Token, "42", "text", CancellationToken.None);
 
         Assert.Equal($"https://api.telegram.org/bot{Token}/sendMessage", sentTo!.ToString());
         Assert.DoesNotContain(logs.Entries, e => e.Message.Contains(Token));

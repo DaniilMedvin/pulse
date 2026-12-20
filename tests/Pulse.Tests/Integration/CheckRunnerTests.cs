@@ -10,6 +10,7 @@ using Pulse.Api.Checks;
 using Pulse.Api.Data;
 using Pulse.Api.Monitors;
 using Pulse.Api.Notifications;
+using Pulse.Api.Users;
 
 namespace Pulse.Tests.Integration;
 
@@ -25,22 +26,26 @@ public class CheckRunnerTests : IDisposable
     private readonly WebApplicationFactory<Program> _app;
     private Func<HttpRequestMessage, Task<HttpResponseMessage>> _send = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
 
-    // Тексты, ушедшие в Telegram; мониторы других тестов тоже могут сменить статус — ищем по своему URL
-    private readonly ConcurrentQueue<string> _sent = new();
-    private Func<string, Task> _telegram;
+    private const string BotToken = "123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw";
+    private const string ChatId = "42";
+
+    // Сообщения, ушедшие в Telegram; мониторы других тестов тоже могут сменить статус — ищем по своему URL
+    private readonly ConcurrentQueue<Sent> _sent = new();
+    private Func<Sent, Task> _telegram;
+
+    // Хозяин мониторов теста — свой пользователь с ботом, а не владелец ApiFactory
+    private int? _userId;
 
     public CheckRunnerTests(ApiFactory factory)
     {
-        _telegram = text =>
+        _telegram = sent =>
         {
-            _sent.Enqueue(text);
+            _sent.Enqueue(sent);
             return Task.CompletedTask;
         };
         _app = factory.WithWebHostBuilder(b => b
             .UseSetting("Checker:MaxParallelism", MaxParallelism.ToString())
             .UseSetting("Checker:TickSeconds", "5")
-            .UseSetting("Telegram:BotToken", "123:abc")
-            .UseSetting("Telegram:ChatId", "42")
             .ConfigureServices(services =>
             {
                 services.AddSingleton<TimeProvider>(_time);
@@ -49,8 +54,9 @@ public class CheckRunnerTests : IDisposable
                 services.AddHttpClient<TelegramNotifier>()
                     .ConfigurePrimaryHttpMessageHandler(() => new StubHandler(async (request, ct) =>
                     {
-                        var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
-                        await _telegram(body.RootElement.GetProperty("text").GetString()!);
+                        var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct)).RootElement;
+                        await _telegram(new Sent(request.RequestUri!.ToString(), body.GetProperty("chat_id").GetString()!,
+                            body.GetProperty("text").GetString()!));
                         return new HttpResponseMessage(HttpStatusCode.OK);
                     }));
             }));
@@ -159,10 +165,10 @@ public class CheckRunnerTests : IDisposable
         var id = await AddMonitorAsync(url: url);
         _send = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
         MonitorStatus? statusWhenSent = null;
-        _telegram = async text =>
+        _telegram = async sent =>
         {
-            _sent.Enqueue(text);
-            if (text.Contains(url))
+            _sent.Enqueue(sent);
+            if (sent.Text.Contains(url))
                 statusWhenSent = (await GetAsync(id)).LastStatus;
         };
 
@@ -170,7 +176,9 @@ public class CheckRunnerTests : IDisposable
         _time.Advance(TimeSpan.FromSeconds(60));
         await RunOnceAsync();
 
-        Assert.StartsWith("🔴 Test упал", Assert.Single(_sent, m => m.Contains(url)));
+        var message = Assert.Single(_sent, m => m.Text.Contains(url));
+        Assert.StartsWith("🔴 Test упал", message.Text);
+        Assert.Equal(($"https://api.telegram.org/bot{BotToken}/sendMessage", ChatId), (message.Url, message.ChatId));
         Assert.Equal(MonitorStatus.Down, statusWhenSent);
         Assert.Equal(Start, (await GetAsync(id)).DownSince);
     }
@@ -183,7 +191,7 @@ public class CheckRunnerTests : IDisposable
 
         await RunOnceAsync();
 
-        var message = Assert.Single(_sent, m => m.Contains(url));
+        var message = Assert.Single(_sent, m => m.Text.Contains(url)).Text;
         Assert.StartsWith("🟢 Test поднялся", message);
         Assert.EndsWith("лежал 5 мин", message);
         Assert.Null((await GetAsync(id)).DownSince);
@@ -199,7 +207,42 @@ public class CheckRunnerTests : IDisposable
 
         await RunOnceAsync();
 
-        Assert.DoesNotContain(_sent, m => m.Contains(url));
+        Assert.DoesNotContain(_sent, m => m.Text.Contains(url));
+    }
+
+    [Fact]
+    public async Task Each_message_goes_to_its_monitor_owners_bot()
+    {
+        const string otherToken = "987654321:BBHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw";
+        var otherUser = await AddUserAsync(otherToken, "-100500");
+        var mine = UniqueUrl("mine");
+        var theirs = UniqueUrl("theirs");
+        await AddMonitorAsync(url: mine);
+        await AddMonitorAsync(url: theirs, userId: otherUser);
+        _send = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        await RunOnceAsync();
+
+        var toMe = Assert.Single(_sent, m => m.Text.Contains(mine));
+        var toThem = Assert.Single(_sent, m => m.Text.Contains(theirs));
+        Assert.Equal(($"https://api.telegram.org/bot{BotToken}/sendMessage", ChatId), (toMe.Url, toMe.ChatId));
+        Assert.Equal(($"https://api.telegram.org/bot{otherToken}/sendMessage", "-100500"), (toThem.Url, toThem.ChatId));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(BotToken, null)]
+    [InlineData(null, ChatId)]
+    public async Task Owner_without_bot_gets_no_message_but_status_is_saved(string? token, string? chatId)
+    {
+        var url = UniqueUrl("no-bot");
+        var id = await AddMonitorAsync(url: url, userId: await AddUserAsync(token, chatId));
+        _send = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        await RunOnceAsync();
+
+        Assert.DoesNotContain(_sent, m => m.Text.Contains(url));
+        Assert.Equal(MonitorStatus.Down, (await GetAsync(id)).LastStatus);
     }
 
     [Fact]
@@ -220,14 +263,32 @@ public class CheckRunnerTests : IDisposable
         await scope.ServiceProvider.GetRequiredService<CheckRunner>().RunOnceAsync(CancellationToken.None);
     }
 
-    private async Task<int> AddMonitorAsync(string? url = null, int intervalSeconds = 60, DateTimeOffset? lastCheckedAt = null,
-        MonitorStatus lastStatus = MonitorStatus.Unknown, DateTimeOffset? downSince = null)
+    private async Task<int> AddUserAsync(string? token, string? chatId)
     {
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = new User
+        {
+            Login = $"r-{Guid.NewGuid():N}"[..12],
+            PasswordHash = "x",
+            TelegramBotToken = token,
+            TelegramChatId = chatId,
+            CreatedAt = Start,
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return user.Id;
+    }
+
+    private async Task<int> AddMonitorAsync(string? url = null, int intervalSeconds = 60, DateTimeOffset? lastCheckedAt = null,
+        MonitorStatus lastStatus = MonitorStatus.Unknown, DateTimeOffset? downSince = null, int? userId = null)
+    {
+        _userId ??= await AddUserAsync(BotToken, ChatId);
         using var scope = _app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var monitor = new SiteMonitor
         {
-            UserId = db.OwnerId(),
+            UserId = userId ?? _userId.Value,
             Name = "Test",
             Url = url ?? UniqueUrl("site"),
             IntervalSeconds = intervalSeconds,
@@ -258,6 +319,8 @@ public class CheckRunnerTests : IDisposable
     private static (MonitorStatus, DateTimeOffset?) Snapshot(SiteMonitor m) => (m.LastStatus, m.LastCheckedAt);
 
     private static string UniqueUrl(string path) => $"https://example.com/{path}/{Guid.NewGuid()}";
+
+    private record Sent(string Url, string ChatId, string Text);
 
     private static void InterlockedMax(ref int target, int value)
     {
