@@ -6,6 +6,11 @@ using Pulse.Api.Data;
 using Pulse.Api.Monitors;
 using Pulse.Api.Notifications;
 using Pulse.Api.Status;
+using Pulse.Api.Users;
+
+// Хеш пароля владельца для .env: dotnet run -- hash-password. До сборки приложения — база не нужна
+if (args is ["hash-password"])
+    return HashPasswordCommand.Run();
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -85,4 +90,5 @@ app.MapHealthChecks("/health");
 app.MapMonitorEndpoints();
 app.MapStatusEndpoints();
 
-app.Run();
+await app.RunAsync();
+return 0;

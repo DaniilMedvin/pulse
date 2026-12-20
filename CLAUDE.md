@@ -13,9 +13,9 @@
 
 ## О проекте
 
-Pulse — свой мониторинг доступности сайтов, аналог Uptime Kuma. Фоновый сервис раз в N секунд проверяет сайты, хранит статус и время ответа, при смене статуса пишет в Telegram. Публичная страница показывает uptime за 24 часа и 7 дней. Учебный проект на 7 дней, вайбкодинг. Первый реальный монитор — `dev.fishsnackmarket.com.ua` из Rampa.
+Pulse — свой мониторинг доступности сайтов, аналог Uptime Kuma. Фоновый сервис раз в N секунд проверяет сайты, хранит статус и время ответа, при смене статуса пишет в Telegram. Страница статуса показывает uptime за 24 часа и 7 дней. Доступ только по аккаунту: владелец создаётся при старте и заводит пользователей, у каждого свои мониторы и свой бот (D15, D16). Учебный проект на 7 дней, вайбкодинг. Первый реальный монитор — `dev.fishsnackmarket.com.ua` из Rampa.
 
-**Не делаем в v1:** авторизацию пользователей, проверки TCP/ping/DNS, несколько каналов уведомлений.
+**Не делаем в v1:** регистрацию, смену и сброс пароля, роли кроме владельца, проверки TCP/ping/DNS, несколько каналов уведомлений.
 
 ## Роли
 
@@ -63,7 +63,8 @@ Pulse — свой мониторинг доступности сайтов, а�
 | Фон | `BackgroundService` + `PeriodicTimer`, время через `TimeProvider` (D10) |
 | HTTP | `IHttpClientFactory`, typed clients |
 | Данные | EF Core, PostgreSQL 17, Npgsql |
-| Уведомления | Telegram Bot API через `HttpClient`, без пакета (D6) |
+| Доступ | Cookie-аутентификация ASP.NET Core, `PasswordHasher<T>`, `AddRateLimiter` на вход (D15) |
+| Уведомления | Telegram Bot API через `HttpClient`, без пакета (D6), свой бот у пользователя (D16) |
 | Фронт | HTML, CSS, JS без сборки, раздаётся из `wwwroot/` (D9) |
 | Тесты | xUnit, Testcontainers (PostgreSQL) |
 | Инфраструктура | Docker Compose, GitHub Actions |
@@ -76,12 +77,13 @@ Pulse — свой мониторинг доступности сайтов, а�
 Pulse/
 ├── Pulse.slnx
 ├── src/Pulse.Api/
+│   ├── Users/             — User, вход и выход, пользователи для владельца, OwnerBootstrapper, OwnerOptions, hash-password
 │   ├── Monitors/          — SiteMonitor, MonitorStatus, эндпоинты CRUD, DTO, проверка входа
 │   ├── Checks/            — Check, SiteChecker (typed HttpClient), CheckRunner (один тик), CheckWorker (цикл), CleanupWorker, CheckerOptions
-│   ├── Notifications/     — TelegramNotifier, TelegramOptions, тексты сообщений
+│   ├── Notifications/     — TelegramNotifier, тексты сообщений, настройка бота пользователя
 │   ├── Status/            — GET /api/status: uptime, среднее время, последние проверки
 │   ├── Data/              — AppDbContext, конфигурации сущностей, Migrations/
-│   ├── wwwroot/           — страница статуса: index.html, app.js, styles.css
+│   ├── wwwroot/           — страница статуса и управления, страница входа
 │   └── Program.cs
 ├── tests/Pulse.Tests/
 │   ├── Unit/              — чистая логика: смена статуса, расчёт uptime, проверка входа
@@ -95,17 +97,28 @@ Pulse/
 ## Модель данных
 
 ```
+users
+─────────────────────────
+id                 int PK
+login              text unique
+password_hash      text                — PasswordHasher<T>, не пароль
+is_owner           bool
+telegram_bot_token text null           — API не отдаёт
+telegram_chat_id   text null
+created_at         timestamptz
+
 monitors                              checks
 ─────────────────────────             ─────────────────────────────
 id                int PK              id               bigint PK
-name              text                monitor_id       int FK → monitors (cascade)
-url               text                checked_at       timestamptz
-interval_seconds  int                 is_up            bool
-expected_status   int                 status_code      int null     — null, если ответа не было
-last_status       text (Unknown/Up/Down)               response_time_ms int
-last_checked_at   timestamptz null    error            text null    — таймаут, DNS, отказ соединения
+user_id           int FK → users (cascade)             monitor_id       int FK → monitors (cascade)
+name              text                checked_at       timestamptz
+url               text                is_up            bool
+interval_seconds  int                 status_code      int null     — null, если ответа не было
+expected_status   int                 response_time_ms int
+last_status       text (Unknown/Up/Down)               error            text null    — таймаут, DNS, отказ соединения
+last_checked_at   timestamptz null
+down_since        timestamptz null    INDEX (monitor_id, checked_at)
 created_at        timestamptz
-                                      INDEX (monitor_id, checked_at)
 ```
 
 - Сущность называется `SiteMonitor`, а не `Monitor`: `System.Threading.Monitor` в неявных `using` (D3).
@@ -115,15 +128,21 @@ created_at        timestamptz
 
 | Метод | Путь | Что |
 |---|---|---|
-| GET | `/api/monitors` | Список мониторов |
+| POST | `/api/auth/login` | Вход, ставит cookie. Единственный, кроме `/health`, без входа |
+| POST | `/api/auth/logout` | Выход |
+| GET | `/api/auth/me` | Кто вошёл: логин, владелец ли |
+| GET/POST/DELETE | `/api/users`, `/api/users/{id}` | Пользователи, только владелец |
+| GET/PUT | `/api/me/telegram` | Свой бот: токен только на запись, `chat_id` |
+| GET | `/api/monitors` | Список своих мониторов |
 | GET | `/api/monitors/{id}` | Один монитор |
 | POST | `/api/monitors` | Создать, 201 с `Location` |
 | PUT | `/api/monitors/{id}` | Изменить |
 | DELETE | `/api/monitors/{id}` | Удалить вместе с проверками, 204 |
-| GET | `/api/status` | Публичная сводка для страницы статуса |
+| GET | `/api/status` | Сводка своих мониторов для страницы статуса |
 | GET | `/health` | Жив ли процесс |
 
 - Ошибки — `ProblemDetails` (`Results.ValidationProblem`, `Results.NotFound`).
+- Без входа — 401, не владелец на `/api/users` — 403, чужой монитор — 404 (D16).
 - Входные данные: URL абсолютный и только `http`/`https`; интервал от 10 до 86400 секунд; ожидаемый код 100–599. Проверка в эндпоинте, без FluentValidation — один DTO.
 - JSON в `camelCase`, даты в ISO 8601 UTC.
 
@@ -156,7 +175,9 @@ created_at        timestamptz
 
 ## Безопасность
 
-- Токен бота и строка подключения — в User Secrets локально и в `.env` на сервере. В `appsettings.json` и в репозиторий не попадают.
+- Строка подключения и хеш пароля владельца — в User Secrets локально и в `.env` на сервере. В `appsettings.json` и в репозиторий не попадают.
+- Токены ботов пользователей — в базе (D16). API их не отдаёт, в лог не пишем.
+- Каждый запрос к мониторам и сводке фильтруется по вошедшему пользователю. Новый эндпоинт без фильтра открывает чужие данные — на каждый тест «чужой не виден».
 - Токен бота стоит в адресе запроса: логирование `HttpClient` пишет адрес — категорию `System.Net.Http.HttpClient.Telegram` глушить до `Warning`.
 - Проверяемые адреса — только `http`/`https`.
 
