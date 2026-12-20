@@ -31,6 +31,8 @@
     <div class="rail-block rail-section settings">
       <span class="rail-label">Настройки</span>
       <div class="rail-stack">
+        <button class="rail-link" type="button" id="open-bot"><span>Бот Telegram</span><span class="chip" id="bot-hint"></span></button>
+        <button class="rail-link" type="button" id="open-users" hidden><span>Пользователи</span><span class="chip" id="users-hint"></span></button>
         <button class="rail-link" type="button" id="theme-toggle" aria-label="Сменить тему"><span>Тема</span><span class="chip" id="theme-chip"></span></button>
       </div>
     </div>
@@ -62,6 +64,7 @@
       <div class="notes">
         <p class="notice" id="offline" hidden></p>
         <p id="summary">Загружаем статус…</p>
+        <p id="bot-note"></p>
         <p>Uptime считается по числу проверок за 24&nbsp;часа и 7&nbsp;дней. Каждое деление полосы — одна проверка, новые справа. Время ответа — среднее по удачным проверкам за сутки.</p>
       </div>
     </section>
@@ -117,6 +120,71 @@
       <button class="btn ghost" type="button" data-close>Отмена</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="bot-dialog" aria-labelledby="bot-title">
+  <form class="dlg" id="bot-form" novalidate>
+    <div class="dlg-head">
+      <h2 id="bot-title">Бот Telegram</h2>
+      <button class="close" type="button" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <p class="banner" id="bot-state"></p>
+    <div class="fields">
+      <div class="field">
+        <label for="b-token">Токен бота</label>
+        <input id="b-token" type="password" class="mono" autocomplete="off" spellcheck="false">
+        <span class="help" id="b-token-help"></span>
+        <span class="err" id="b-token-err"></span>
+      </div>
+      <div class="field">
+        <label for="b-chat">Chat ID</label>
+        <input id="b-chat" class="mono" autocapitalize="none" spellcheck="false" placeholder="123456789">
+        <span class="help">Напишите боту любое сообщение и откройте <code>api.telegram.org/bot&lt;токен&gt;/getUpdates</code> — число в <code>chat.id</code>. У группы — с минусом.</span>
+        <span class="err" id="b-chat-err"></span>
+      </div>
+    </div>
+    <p class="banner" id="bot-error" role="alert" hidden></p>
+    <div class="dlg-foot">
+      <button class="btn" type="submit" id="bot-submit">Сохранить</button>
+      <button class="btn ghost" type="button" data-close>Отмена</button>
+      <span class="spacer"></span>
+      <button class="text-btn danger" type="button" id="bot-off">Отключить бота</button>
+    </div>
+    <div class="confirm" id="bot-off-confirm" role="group" aria-label="Подтверждение отключения" hidden>Токен удалится, сообщения перестанут приходить.
+      <button class="btn danger" type="button" id="bot-off-yes">Отключить</button>
+      <button class="text-btn" type="button" id="bot-off-no">Отмена</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="users-dialog" aria-labelledby="users-title">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h2 id="users-title">Пользователи</h2>
+      <button class="close" type="button" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <p class="lead">У каждого свои мониторы и свой бот. Удаление пользователя удаляет его мониторы и историю.</p>
+    <ul class="users" id="users-list"></ul>
+    <p class="banner" id="users-note" role="status" hidden></p>
+    <form class="fields" id="user-form" novalidate>
+      <p class="section-label">Новый пользователь</p>
+      <div class="fields two">
+        <div class="field">
+          <label for="u-login">Логин</label>
+          <input id="u-login" class="mono" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="anna">
+          <span class="help">3–32: латиница, цифры, . - _</span>
+          <span class="err" id="u-login-err"></span>
+        </div>
+        <div class="field">
+          <label for="u-password">Пароль</label>
+          <input id="u-password" type="password" autocomplete="new-password">
+          <span class="help">от 8 символов</span>
+          <span class="err" id="u-password-err"></span>
+        </div>
+      </div>
+      <div class="dlg-foot"><button class="btn" type="submit" id="user-submit">Создать</button></div>
+    </form>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
