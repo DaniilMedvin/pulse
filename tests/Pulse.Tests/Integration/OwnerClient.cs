@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Pulse.Api.Data;
+using Pulse.Api.Users;
 
 namespace Pulse.Tests.Integration;
 
@@ -12,6 +13,15 @@ public static class OwnerClient
 
     public static HttpClient CreateOwnerClient(this WebApplicationFactory<Program> app) =>
         app.CreateSignedInClient(ApiFactory.OwnerLogin, ApiFactory.OwnerPassword);
+
+    // Новый обычный пользователь со случайным логином — его создаёт владелец; база общая, у каждого теста свой
+    public static async Task<HttpClient> CreateUserClientAsync(this WebApplicationFactory<Program> app)
+    {
+        const string password = "user-password";
+        var login = $"t-{Guid.NewGuid():N}"[..12];
+        (await app.CreateOwnerClient().PostAsJsonAsync("/api/users", new CreateUserRequest(login, password))).EnsureSuccessStatusCode();
+        return app.CreateSignedInClient(login, password);
+    }
 
     // Клиент, вошедший под логином. Cookie хранит CookieContainerHandler, как браузер
     public static HttpClient CreateSignedInClient(this WebApplicationFactory<Program> app, string login, string password) =>
