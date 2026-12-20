@@ -41,7 +41,7 @@ public class CheckRunner(
             }
         });
 
-        var messages = new List<string>();
+        var messages = new List<(int UserId, string Text)>();
         for (var i = 0; i < due.Count; i++)
         {
             if (results[i] is not { } result)
@@ -57,7 +57,7 @@ public class CheckRunner(
                     monitor.Id, monitor.Name, oldStatus, status);
 
             if (StatusTransition.ShouldNotify(oldStatus, status))
-                messages.Add(StatusMessage.Format(monitor, result, now - monitor.DownSince));
+                messages.Add((monitor.UserId, StatusMessage.Format(monitor, result, now - monitor.DownSince)));
 
             // Только на переходе: Down → Down не сдвигает начало падения (D14)
             if (status == MonitorStatus.Down && oldStatus != MonitorStatus.Down)
@@ -82,7 +82,22 @@ public class CheckRunner(
 
         // После сохранения: упади SaveChanges после отправки — статус не записан, и следующий тик прислал бы то же сообщение ещё раз
         // shortcut: по одному и в тике — при лежащем Telegram тик ждёт до 10 с на сообщение; при десятках мониторов — очередь (Channel) в отдельном воркере
-        foreach (var message in messages)
-            await notifier.SendAsync(message, ct);
+        if (messages.Count == 0)
+            return;
+
+        // Боты владельцев — одним запросом и только когда есть что слать: обычный тик в users не ходит (D16)
+        var userIds = messages.Select(m => m.UserId).Distinct().ToList();
+        var bots = await db.Users.AsNoTracking()
+            .Where(u => userIds.Contains(u.Id) && u.TelegramBotToken != null && u.TelegramChatId != null)
+            .Select(u => new { u.Id, Token = u.TelegramBotToken!, ChatId = u.TelegramChatId! })
+            .ToDictionaryAsync(u => u.Id, ct);
+
+        foreach (var (userId, text) in messages)
+        {
+            if (bots.TryGetValue(userId, out var bot))
+                await notifier.SendAsync(bot.Token, bot.ChatId, text, ct);
+            else
+                logger.LogInformation("User {UserId} has no Telegram bot, status change is not sent", userId);
+        }
     }
 }

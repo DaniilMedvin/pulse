@@ -16,15 +16,6 @@ public class OptionsStartupTests(ApiFactory factory)
     }
 
     [Fact]
-    public void Telegram_token_without_chat_fails_startup()
-    {
-        using var broken = factory.WithWebHostBuilder(b => b.UseSetting("Telegram:BotToken", "123:abc"));
-
-        var ex = Assert.Throws<OptionsValidationException>(() => broken.CreateClient());
-        Assert.Contains("ChatId", ex.Message);
-    }
-
-    [Fact]
     public void Zero_login_attempts_fail_startup()
     {
         using var broken = factory.WithWebHostBuilder(b => b.UseSetting("Auth:LoginAttemptsPerMinute", "0"));
