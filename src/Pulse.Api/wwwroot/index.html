@@ -52,6 +52,10 @@
       <div>
         <h1>Статус сервисов</h1>
         <div class="intro-actions">
+          <button class="btn" type="button" id="add-monitor">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Добавить монитор
+          </button>
           <div class="overall" id="overall"></div>
         </div>
       </div>
@@ -73,6 +77,49 @@
   </main>
 </div>
 <div class="tip" id="tip" hidden></div>
+
+<dialog id="monitor-dialog" aria-labelledby="monitor-title">
+  <form class="dlg" id="monitor-form" novalidate>
+    <div class="dlg-head">
+      <h2 id="monitor-title">Новый монитор</h2>
+      <button class="close" type="button" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="fields">
+      <div class="field">
+        <label for="m-name">Название</label>
+        <input id="m-name" maxlength="100" placeholder="Rampa dev">
+        <span class="err" id="m-name-err"></span>
+      </div>
+      <div class="field">
+        <label for="m-url">Адрес</label>
+        <input id="m-url" class="mono" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://dev.fishsnackmarket.com.ua">
+        <span class="err" id="m-url-err"></span>
+      </div>
+      <div class="fields two">
+        <div class="field">
+          <label for="m-interval">Интервал, сек</label>
+          <input id="m-interval" class="mono" inputmode="numeric">
+          <span class="help">от 10 до 86 400</span>
+          <span class="err" id="m-interval-err"></span>
+        </div>
+        <div class="field">
+          <label for="m-status">Ожидаемый код</label>
+          <input id="m-status" class="mono" inputmode="numeric">
+          <span class="help">100–599, обычно 200</span>
+          <span class="err" id="m-status-err"></span>
+        </div>
+      </div>
+    </div>
+    <p class="lead" id="monitor-reset-note" hidden>Смена адреса или кода сбросит статус: монитор проверится заново на ближайшем тике.</p>
+    <p class="banner" id="monitor-error" role="alert" hidden></p>
+    <div class="dlg-foot">
+      <button class="btn" type="submit" id="monitor-submit">Добавить</button>
+      <button class="btn ghost" type="button" data-close>Отмена</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="app.js"></script>
 </body>
 </html>

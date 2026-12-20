@@ -17,6 +17,7 @@ public class StatusPageTests(ApiFactory factory)
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains("<title>Pulse Status</title>", html);
         Assert.Contains("src=\"app.js\"", html);
+        Assert.Contains("id=\"monitor-dialog\"", html);
     }
 
     // Без входа: страница входа сама — статика, и ей нужны свои скрипт и стили до получения cookie
