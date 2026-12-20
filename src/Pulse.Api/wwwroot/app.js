@@ -169,9 +169,10 @@ function showFieldErrors(fields, errors) {
   first?.focus();
 }
 
-function showDialogError(id, text) {
+// Пустой текст прячет плашку. Тост под открытым окном не виден — <dialog> выше всей страницы, поэтому итог действия в окне идёт сюда
+function showBanner(id, text, dot = "is-down") {
   $(id).hidden = !text;
-  $(id).innerHTML = text ? `<span class="dot is-down"></span>` : "";
+  $(id).innerHTML = text ? `<span class="dot ${dot}"></span>` : "";
   if (text) $(id).append(text);
 }
 
@@ -202,7 +203,7 @@ async function openMonitor(id) {
   $("m-interval").value = monitor.intervalSeconds;
   $("m-status").value = monitor.expectedStatus;
   showFieldErrors(monitorFields, {});
-  showDialogError("monitor-error", "");
+  showBanner("monitor-error", "");
   $("monitor-dialog").showModal();
   $("m-name").focus();
 }
@@ -237,7 +238,7 @@ $("monitor-form").onsubmit = async e => {
       $("monitor-dialog").close();
       toast("Монитор уже удалён");
     } else if (!response.ok) {
-      showDialogError("monitor-error", `Сервер ответил ${response.status}. Попробуйте ещё раз.`);
+      showBanner("monitor-error", `Сервер ответил ${response.status}. Попробуйте ещё раз.`);
       return;
     } else {
       $("monitor-dialog").close();
@@ -245,7 +246,7 @@ $("monitor-form").onsubmit = async e => {
     }
     load();
   } catch {
-    if (!leaving) showDialogError("monitor-error", "Нет связи с сервером. Изменения не сохранены.");
+    if (!leaving) showBanner("monitor-error", "Нет связи с сервером. Изменения не сохранены.");
   } finally {
     $("monitor-submit").disabled = false;
   }
@@ -262,13 +263,200 @@ async function deleteMonitor(id) {
   load();
 }
 
+// Бот: токен API не отдаёт, только hasBotToken. Пустой токен в PUT оставляет прежний
+const botFields = { botToken: "b-token", chatId: "b-chat" };
+let telegram = null;
+
+function renderBot() {
+  const on = telegram?.hasBotToken;
+  $("bot-hint").textContent = telegram ? (on ? "подключён" : "нет") : "";
+  $("bot-hint").className = "chip" + (on ? " ok" : "");
+  $("bot-note").innerHTML = !telegram ? ""
+    : on ? `Сообщения о падении и подъёме приходят в Telegram, чат <code>${esc(telegram.chatId)}</code>.`
+    : `Бот не подключён — о падениях вы узнаете только здесь. <button class="text-btn" type="button" data-open-bot>Подключить</button>`;
+}
+
+async function loadTelegram() {
+  const response = await api("/api/me/telegram");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  telegram = await response.json();
+  renderBot();
+}
+
+async function openBot() {
+  try {
+    await loadTelegram();
+  } catch {
+    if (!leaving) toast("Нет связи с сервером");
+    return;
+  }
+  const on = telegram.hasBotToken;
+  $("bot-state").innerHTML = on
+    ? `<span class="dot"></span>Бот подключён, сообщения идут в чат <code>${esc(telegram.chatId)}</code>`
+    : `<span class="dot is-unknown"></span>Бот не подключён`;
+  $("b-token").value = "";
+  $("b-token").placeholder = on ? "Задан — оставьте пустым, чтобы не менять" : "123456789:AAH…";
+  $("b-token-help").innerHTML = on ? "Токен не показывается. Новый — только если меняете бота." : "Создайте бота у <code>@BotFather</code> и вставьте токен.";
+  $("b-chat").value = telegram.chatId ?? "";
+  $("bot-off").hidden = !on;
+  $("bot-off-confirm").hidden = true;
+  showFieldErrors(botFields, {});
+  showBanner("bot-error", "");
+  $("bot-dialog").showModal();
+  (on ? $("b-chat") : $("b-token")).focus();
+}
+
+$("bot-form").onsubmit = async e => {
+  e.preventDefault();
+  $("bot-submit").disabled = true;
+  try {
+    const response = await api("/api/me/telegram", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ botToken: $("b-token").value.trim(), chatId: $("b-chat").value.trim() }),
+    });
+    if (response.status === 400) {
+      showFieldErrors(botFields, (await response.json()).errors ?? {});
+      return;
+    }
+    if (!response.ok) {
+      showBanner("bot-error", `Сервер ответил ${response.status}. Попробуйте ещё раз.`);
+      return;
+    }
+    telegram = await response.json();
+    renderBot();
+    $("bot-dialog").close();
+    toast("Бот сохранён");
+  } catch {
+    if (!leaving) showBanner("bot-error", "Нет связи с сервером. Изменения не сохранены.");
+  } finally {
+    $("bot-submit").disabled = false;
+  }
+};
+
+function askBotOff(ask) {
+  $("bot-off").hidden = ask;
+  $("bot-off-confirm").hidden = !ask;
+  (ask ? $("bot-off-yes") : $("bot-off")).focus();
+}
+
+$("bot-off").onclick = () => askBotOff(true);
+$("bot-off-no").onclick = () => askBotOff(false);
+$("bot-off-yes").onclick = async () => {
+  try {
+    const response = await api("/api/me/telegram", { method: "DELETE" });
+    if (!response.ok) {
+      showBanner("bot-error", `Не удалось отключить: ${response.status}`);
+      return;
+    }
+    telegram = { hasBotToken: false, chatId: null };
+    renderBot();
+    $("bot-dialog").close();
+    toast("Бот отключён");
+  } catch {
+    if (!leaving) showBanner("bot-error", "Нет связи с сервером. Бот не отключён.");
+  }
+};
+
+// Пользователи — только владельцу; список меняем на месте по ответу сервера, без перезапроса
+const userFields = { login: "u-login", password: "u-password" };
+const date = iso => new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+let users = [];
+let confirmingUser = null;
+
+function renderUsers() {
+  $("users-hint").textContent = users.length;
+  $("users-list").innerHTML = users.map(u => `
+    <li>
+      <span class="u-name">${esc(u.login)}${u.isOwner ? `<span class="chip">владелец</span>` : ""}</span>
+      ${u.isOwner ? `<span class="u-meta">с ${date(u.createdAt)}</span>` : `<button class="text-btn danger" type="button" data-ask-user="${u.id}">Удалить</button>`}
+      ${confirmingUser === u.id ? `<div class="confirm" role="group" aria-label="Подтверждение удаления">Удалить ${esc(u.login)} вместе с мониторами?
+        <button class="btn danger" type="button" data-delete-user="${u.id}">Удалить</button>
+        <button class="text-btn" type="button" data-cancel-user>Отмена</button></div>` : ""}
+    </li>`).join("");
+}
+
+async function loadUsers() {
+  const response = await api("/api/users");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  users = await response.json();
+  renderUsers();
+}
+
+async function openUsers() {
+  confirmingUser = null;
+  try {
+    await loadUsers();
+  } catch {
+    if (!leaving) toast("Не удалось загрузить пользователей");
+    return;
+  }
+  $("u-login").value = "";
+  $("u-password").value = "";
+  showFieldErrors(userFields, {});
+  showBanner("users-note", "");
+  $("users-dialog").showModal();
+  $("u-login").focus();
+}
+
+$("user-form").onsubmit = async e => {
+  e.preventDefault();
+  $("user-submit").disabled = true;
+  try {
+    const response = await api("/api/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ login: $("u-login").value.trim(), password: $("u-password").value }),
+    });
+    if (response.status === 400) {
+      showFieldErrors(userFields, (await response.json()).errors ?? {});
+      return;
+    }
+    if (!response.ok) {
+      showBanner("users-note", `Сервер ответил ${response.status}. Попробуйте ещё раз.`);
+      return;
+    }
+    const user = await response.json();
+    users.push(user);
+    renderUsers();
+    $("u-login").value = "";
+    $("u-password").value = "";
+    showFieldErrors(userFields, {});
+    showBanner("users-note", `Пользователь ${user.login} создан — передайте логин и пароль.`, "");
+    $("u-login").focus();
+  } catch {
+    if (!leaving) showBanner("users-note", "Нет связи с сервером. Пользователь не создан.");
+  } finally {
+    $("user-submit").disabled = false;
+  }
+};
+
+async function deleteUser(id) {
+  try {
+    const response = await api(`/api/users/${id}`, { method: "DELETE" });
+    if (response.ok || response.status === 404) {
+      users = users.filter(u => u.id !== id);
+      showBanner("users-note", "Пользователь удалён вместе с мониторами.", "");
+    } else {
+      showBanner("users-note", response.status === 409 ? "Владельца удалить нельзя." : `Не удалось удалить: ${response.status}`);
+    }
+  } catch {
+    if (!leaving) showBanner("users-note", "Нет связи с сервером. Пользователь не удалён.");
+  }
+  confirmingUser = null;
+  renderUsers();
+}
+
 $("add-monitor").onclick = () => openMonitor();
+$("open-bot").onclick = openBot;
+$("open-users").onclick = openUsers;
 
 // Кнопки в строках перерисовываются, поэтому обработчик один — на документе
 document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.matches("[data-close]")) b.closest("dialog").close();
+  else if (b.matches("[data-open-bot]")) openBot();
   else if (b.dataset.edit) openMonitor(Number(b.dataset.edit));
   else if (b.dataset.ask) {
     confirming = Number(b.dataset.ask);
@@ -278,6 +466,14 @@ document.addEventListener("click", e => {
     confirming = null;
     if (lastStatus) render(lastStatus);
   } else if (b.dataset.delete) deleteMonitor(Number(b.dataset.delete));
+  else if (b.dataset.askUser) {
+    confirmingUser = Number(b.dataset.askUser);
+    renderUsers();
+    document.querySelector(`[data-delete-user="${confirmingUser}"]`)?.focus();
+  } else if (b.matches("[data-cancel-user]")) {
+    confirmingUser = null;
+    renderUsers();
+  } else if (b.dataset.deleteUser) deleteUser(Number(b.dataset.deleteUser));
 });
 
 async function loadMe() {
@@ -285,6 +481,8 @@ async function loadMe() {
     const me = await (await api("/api/auth/me")).json();
     $("who-login").textContent = me.login;
     $("who-chip").hidden = !me.isOwner;
+    $("open-users").hidden = !me.isOwner;
+    if (me.isOwner) await loadUsers();
   } catch {
     // Сбой связи покажет load(); 401 уже увёл на вход
   }
@@ -313,6 +511,7 @@ systemDark.addEventListener("change", syncToggle);
 syncToggle();
 
 loadMe();
+loadTelegram().catch(() => {}); // сбой связи покажет load(), 401 уже увёл на вход
 load();
 // Скрытая вкладка не ходит в API; браузер в фоне всё равно усыпляет таймеры, поэтому при возврате — сразу свежие данные
 setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
