@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220105002_AddUsers";
+    public override string LastMigrationId => "20261220113000_AddMonitorOwner";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -113,8 +113,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("url");
 
+                b.Property<int>("UserId")
+                    .HasColumnType("integer")
+                    .HasColumnName("user_id");
+
                 b.HasKey("Id")
                     .HasName("pk_monitors");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_monitors_user_id");
 
                 b.ToTable("monitors");
             });
@@ -164,6 +171,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_checks_monitors_monitor_id");
+            });
+
+        modelBuilder.Entity("Pulse.Api.Monitors.SiteMonitor", b =>
+            {
+                b.HasOne("Pulse.Api.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_monitors_users_user_id");
             });
 #pragma warning restore 612, 618
     }

@@ -3,6 +3,7 @@ namespace Pulse.Api.Monitors;
 public class SiteMonitor
 {
     public int Id { get; set; }
+    public int UserId { get; set; }
     public required string Name { get; set; }
     public required string Url { get; set; }
     public int IntervalSeconds { get; set; }

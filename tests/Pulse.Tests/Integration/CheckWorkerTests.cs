@@ -41,6 +41,7 @@ public class CheckWorkerTests(ApiFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var monitor = new SiteMonitor
         {
+            UserId = db.OwnerId(),
             Name = "Worker",
             Url = $"https://example.com/worker/{Guid.NewGuid()}",
             IntervalSeconds = intervalSeconds,

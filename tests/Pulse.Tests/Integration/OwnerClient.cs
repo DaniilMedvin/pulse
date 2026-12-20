@@ -1,11 +1,15 @@
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
+using Pulse.Api.Data;
 
 namespace Pulse.Tests.Integration;
 
 public static class OwnerClient
 {
+    // Владелец ApiFactory — хозяин мониторов, которые тесты кладут прямо в базу
+    public static int OwnerId(this AppDbContext db) => db.Users.Single(u => u.IsOwner).Id;
+
     public static HttpClient CreateOwnerClient(this WebApplicationFactory<Program> app) =>
         app.CreateSignedInClient(ApiFactory.OwnerLogin, ApiFactory.OwnerPassword);
 

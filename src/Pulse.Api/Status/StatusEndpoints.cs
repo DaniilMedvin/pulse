@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Pulse.Api.Data;
+using Pulse.Api.Users;
 
 namespace Pulse.Api.Status;
 
@@ -9,20 +11,24 @@ public static class StatusEndpoints
     public const int RecentChecks = 60;
 
     public static void MapStatusEndpoints(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/status", async (AppDbContext db, TimeProvider time, CancellationToken ct) =>
+        app.MapGet("/api/status", async (ClaimsPrincipal user, AppDbContext db, TimeProvider time, CancellationToken ct) =>
         {
+            var userId = user.GetUserId();
             var now = time.GetUtcNowForDb();
             var since24h = now.AddHours(-24);
             var since7d = now.AddDays(-7);
 
             var monitors = await db.Monitors.AsNoTracking()
+                .Where(m => m.UserId == userId)
                 .OrderBy(m => m.Id)
                 .Select(m => new { m.Id, m.Name, m.LastStatus })
                 .ToListAsync(ct);
 
             // Оба периода одним проходом по 7 дням: строки за 24 ч — их часть, условные агрегаты вместо второго запроса
+            // Фильтры ниже — ради скорости, не защиты: ответ собирается по monitors, чужое туда не попадёт; без них считали бы проверки всех пользователей
+            var monitorIds = monitors.Select(m => m.Id).ToList();
             var stats = await db.Checks
-                .Where(c => c.CheckedAt >= since7d)
+                .Where(c => monitorIds.Contains(c.MonitorId) && c.CheckedAt >= since7d)
                 .GroupBy(c => c.MonitorId)
                 .Select(g => new
                 {
@@ -47,6 +53,7 @@ public static class StatusEndpoints
                         ORDER BY checked_at DESC
                         LIMIT {RecentChecks}
                     ) AS c
+                    WHERE m.user_id = {userId}
                     """).ToListAsync(ct))
                 .ToLookup(c => c.MonitorId, c => new RecentCheck(c.CheckedAt, c.IsUp, c.StatusCode, c.ResponseTimeMs));
 
