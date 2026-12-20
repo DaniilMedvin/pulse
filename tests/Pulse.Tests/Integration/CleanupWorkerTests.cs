@@ -59,6 +59,7 @@ public class CleanupWorkerTests(ApiFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var monitor = new SiteMonitor
         {
+            UserId = db.OwnerId(),
             Name = "Cleanup",
             Url = $"https://example.com/cleanup/{Guid.NewGuid()}",
             IntervalSeconds = 60,

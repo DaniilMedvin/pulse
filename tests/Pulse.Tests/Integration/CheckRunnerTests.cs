@@ -227,6 +227,7 @@ public class CheckRunnerTests : IDisposable
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var monitor = new SiteMonitor
         {
+            UserId = db.OwnerId(),
             Name = "Test",
             Url = url ?? UniqueUrl("site"),
             IntervalSeconds = intervalSeconds,

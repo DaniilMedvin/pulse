@@ -29,6 +29,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Check>()
             .HasIndex(c => new { c.MonitorId, c.CheckedAt });
 
+        // Мониторы удаляет база вместе с пользователем (ON DELETE CASCADE), а с ними — их проверки (D16)
+        modelBuilder.Entity<SiteMonitor>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(m => m.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         // Вход ищет по логину; уникальность держит база, а не проверка перед INSERT
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Login)

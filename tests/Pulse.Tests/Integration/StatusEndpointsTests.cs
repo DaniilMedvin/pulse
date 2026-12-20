@@ -136,6 +136,7 @@ public class StatusEndpointsTests : IDisposable
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var monitor = new SiteMonitor
         {
+            UserId = db.OwnerId(),
             Name = "Status test",
             Url = $"https://example.com/{Guid.NewGuid()}",
             IntervalSeconds = 60,
