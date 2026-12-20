@@ -162,6 +162,7 @@ app.MapAuthEndpoints();
 app.MapUserEndpoints();
 app.MapMonitorEndpoints();
 app.MapStatusEndpoints();
+app.MapTelegramSettingsEndpoints();
 
 await app.RunAsync();
 return 0;

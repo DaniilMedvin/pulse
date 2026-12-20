@@ -132,7 +132,7 @@ created_at        timestamptz
 | POST | `/api/auth/logout` | Выход |
 | GET | `/api/auth/me` | Кто вошёл: логин, владелец ли |
 | GET/POST/DELETE | `/api/users`, `/api/users/{id}` | Пользователи, только владелец. Логин занят — 400, владельца удалить — 409 |
-| GET/PUT | `/api/me/telegram` | Свой бот: токен только на запись, `chat_id` |
+| GET/PUT/DELETE | `/api/me/telegram` | Свой бот: токен только на запись (пустой в `PUT` — оставить прежний), `chat_id`; `DELETE` — выключить |
 | GET | `/api/monitors` | Список своих мониторов |
 | GET | `/api/monitors/{id}` | Один монитор |
 | POST | `/api/monitors` | Создать, 201 с `Location` |
