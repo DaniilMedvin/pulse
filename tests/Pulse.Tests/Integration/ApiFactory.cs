@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Api.Checks;
+using Pulse.Api.Users;
 using Testcontainers.PostgreSql;
 
 namespace Pulse.Tests.Integration;
@@ -10,6 +11,9 @@ namespace Pulse.Tests.Integration;
 // Приложение в памяти на настоящем PostgreSQL в контейнере; база общая для всех тестов — см. IntegrationCollection
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public const string OwnerLogin = "owner";
+    public const string OwnerPassword = "owner-password";
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17").Build();
 
     public Task InitializeAsync() => _postgres.StartAsync();
@@ -28,6 +32,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Тесты идут в Development и видят User Secrets разработчика: без этого слали бы сообщения настоящему боту
         builder.UseSetting("Telegram:BotToken", "");
         builder.UseSetting("Telegram:ChatId", "");
+
+        // Свой владелец, а не из User Secrets: тесты знают его пароль и входят им
+        builder.UseSetting("Owner:Login", OwnerLogin);
+        builder.UseSetting("Owner:PasswordHash", Passwords.Hash(OwnerPassword));
 
         // Воркеры меняли бы и удаляли данные под ногами у тестов, CheckWorker ещё и ходил бы в сеть; кому нужен — добавляет сам
         builder.ConfigureTestServices(services =>

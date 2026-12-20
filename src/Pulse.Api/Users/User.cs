@@ -7,4 +7,7 @@ public class User
     public required string PasswordHash { get; set; }
     public bool IsOwner { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+
+    // Один способ записи логина везде — при создании и при входе: иначе «Admin» и «admin» — два разных пользователя
+    public static string NormalizeLogin(string login) => login.Trim().ToLowerInvariant();
 }
